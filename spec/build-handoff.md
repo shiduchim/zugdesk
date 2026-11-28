@@ -108,18 +108,19 @@ Status: recorded for future phase. No second app-wide skin, no Game/Neon recreat
 ## Session handoff
 _Live notes for /handoff. Everything above this section is the fixed spec: do not edit it._
 
-_Last updated: 2026-11-26 (profile pages review done; whole-app check started)_
+_Last updated: 2026-11-28 (S8a built and merged; S9 planned)_
 
-### Done (branch `claude/wonderful-albattani-z685cv`, version 0.9.1, published)
-- Profile pages review (My Profile, Single person card, Shadchan single card): see `spec/profile-pages-review.md`.
-- Easier editing: tap a fact = that row edits in place (Saved · Undo); Facts pencil = edit all; Cancel / Save in the bottom bar (`editDock` in ui.js, rides above the keyboard via `--vv-kb`).
-- APP_VERSION in store.js: raise the last number with each batch so Settings → About shows if the phone updated.
-- GitHub Pages publish failed for a few hours on Nov 25 (GitHub side); a later workflow_dispatch run worked.
+### Done
+- S8a online copy in Google Sheets (v0.9.9), merged in PR shiduchim/zugdesk#29 and published. Details: build-notes section 12, "What S8a added".
+- Owner set it up from the **PC**: sheet "zugdesk eliyahu", script deployed (PC key), Test connection = Connected, tabs made.
+  Tip that worked: Apps Script fails with several Google accounts signed in (authuser) → do it in an Incognito window.
+- Fable review chose how to keep phone and PC the same: build-notes section 13 (S9a/b/c), ROADMAP updated.
 
 ### In progress
-- Nothing open. Whole-app bug check and the approved improvements (1, 2, 7, 8, 9, 10, 11, 12) are done: version 0.9.4.
-- Owner said NO to: removing the Home mode switch, shrinking the note box, changing To Do rows, a WhatsApp button.
-- Small known leftovers (low): Undo moves a shidduch's updatedAt; Single Shidduchim has no Undo after References checked / saved date; Contacts filters apply when the sheet is dismissed; Show menu with two filters.
+- Nothing half-built. The phone (real data) is NOT connected to the sheet yet: wait for S9a's connection code instead of moving the script by WhatsApp.
+- PC: owner was told to switch "Send a copy to my sheet" off (its data is nearly empty). Check with the owner.
 
 ### Next
-- PR not made yet (owner says "make the PR").
+- Owner sends "Read CLAUDE.md. Build S9a from build-notes section 13." (Opus).
+- After S9a: help the owner connect the phone (join code), then check the sheet values on the real data (TESTS.md S8a phone lines).
+- Still open from before: S8b (Claude's changes come in with Sync).

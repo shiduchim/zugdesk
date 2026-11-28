@@ -342,3 +342,47 @@ Two stages. "Read CLAUDE.md. Build S8 from build-notes section 12." builds **S8a
 **Later (not now):** `profile` and shares in the sheet; Shadchan Mode's own sheet; other users ("Make a copy" link); getting the data back **from** the sheet
 (would need a full exact copy of each record in the sheet and a three-way compare: do not build it as "newest wins"); a locked online copy
 (Supabase or own mailbox) if privacy is needed.
+
+## 13. Plan for S9: phone and computer in step automatically (not built; owner asked 28 Nov 2026; Fable review)
+
+"Read CLAUDE.md. Build S9a from build-notes section 13." builds **S9a only**. Use Opus.
+Owner's setup state (28 Nov 2026): sheet "zugdesk eliyahu" made, S8a script deployed from the **PC** (PC key), Test connection OK,
+tabs made. The PC has no real data; the **phone** holds the real records and is not connected yet. The phone hand-over waits for S9a's join code.
+
+**Choice: one locked backup file in the owner's Drive, through the same Apps Script; each device pulls, runs the existing Merge, pushes.**
+Rejected: a per-record change log (would rewrite every write in store.js); the sheet tabs two-way (section 12 already rejected it);
+Google sign-in / Drive appDataFolder (Cloud project, hourly tokens), WebRTC (both online at once), Supabase/Firebase (breaks "own Google only").
+
+### S9a
+- **Script v2** (`VERSION = 2`), under the existing lock: `syncHead` → `{ rev, schema, serverTime }`; `syncGet` → the locked file;
+  `syncPut({ baseRev, blob })` refused if `rev` moved (the device pulls, merges and tries again). The file lives in Drive (folder "ZugDesk"),
+  not in script properties (too small). Keep the S8a actions.
+- **Each device**: on open, back to front after 5 min, ~30 s after a change (same triggers as `sync.js`): `syncHead`; new `rev` → get, unlock,
+  `importAll(json, 'merge', { skipPrefs: true })`; anything changed here since the last push → `exportAll({ files: false })`, lock, put.
+  Offline = waits. One round at a time.
+- **Keys**: the script keeps one `KEY`. The phone shows a **connection code** (address and key); the PC "Join my phone" pastes it instead of
+  making its own key (`ensureKey`). A separate **sync password**, typed once per device; the device keeps only a non-extractable `CryptoKey`
+  in its own small IndexedDB, never in a backup. Needs a `lockWithKey` variant in backup.js (`lock()` makes a new salt each time).
+- **Conflicts**: whole-record "changed last wins", as Merge today (ties go to the file, so both devices end the same). If the local copy changed
+  since this device's last sync (its own clock) and the incoming copy differs, keep the losing copy in a **"Changed on both devices"** list with Restore.
+- **Clock check**: compare with `serverTime`; more than ~2 minutes off → pause and say "This device's clock is wrong".
+- **Merge side effects**: `importAll` needs a skip-prefs option (prefs, theme, mode stay per device). Its `'*'` emit would make S8a run on the PC:
+  keep S8a's one-sender rule (phone only sends to the sheet).
+- **First join**: if the PC has only demo records, Replace; otherwise offer a backup file first, then Merge. An older app never pushes
+  (`validateBackup` refuses a newer file → "update the app").
+- **Not synced**: prefs, S8a settings, attachments and voice notes (S9c).
+- Settings: "Keep my devices the same" (off by default), sync password, "Add another device" (shows the code), "Join my phone", last synced, plain errors.
+  Every element a `data-id`. Tests: Playwright with a fake web app as in S8a (two browser contexts = two devices).
+
+### S9b
+Erase-forever carry-over fix (`loadInto` checks `erased` only when the record is missing here: when the erased mark is newer than the local copy,
+move it to Recently deleted); dated copies in Drive (about 14 daily) with "go back to yesterday"; Shadchan Mode status text.
+
+### S9c (optional)
+Attachments and voice notes: one locked Drive file per attachment, uploaded once.
+
+Note from the review: section 11's "something erased for good can come back" is mostly out of date (`meta.erased` is remembered and joined on Merge).
+
+**Owner's setup once (after S9a):** PC: Copy the script → paste into Apps Script → Deploy → Manage deployments → pencil → New version.
+Phone: switch on "Keep my devices the same", choose a sync password (write it down), "Add another device" → copy the code.
+PC: "Join my phone" → paste the code → password → confirm.
