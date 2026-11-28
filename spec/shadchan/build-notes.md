@@ -213,8 +213,18 @@ Two stages. "Read CLAUDE.md. Build S8 from build-notes section 12." builds **S8a
   (the "Add from paste" preview in `pages/claude-import.js`).
 - The sheet is **not a backup** (owner: fine). A new phone still starts from a backup file (sections 10 and 11); the backup reminder stays.
 
-**Owner's note (Nov 2026):** their CRM already has Claude changing Google Sheets cells. The owner will ask the CRM chat how it does it
-(which connector or script). Read that answer here before S8b; if Claude can edit cells reliably, (b) below is answered yes.
+**Owner's answer from the CRM (Nov 2026): settled, use the same way.** In the owner's CRM, Claude never writes to the Sheet:
+- Claude (claude.ai, **Google Drive connector**) drops a small file into a Drive folder ("… Import inbox"). The Sheet's own Apps Script
+  opens each file, checks the name matches, logs the old value, locks the Sheet (LockService) while writing, skips rows that fail,
+  then renames the file "Imported … – N done, N failed". Claude could write cells but deliberately does not (skips checks, clashes with other writers).
+- Claude **reads** through a CSV index file the script keeps up to date in Drive (not the Sheet itself).
+- So for ZugDesk: **S8b uses a Drive folder "ZugDesk inbox"** (the folder form below), and **S8a's script also writes a read-only
+  "ZugDesk for Claude" file** (one CSV per tab, or one text file) in a "ZugDesk" Drive folder after each push, for Claude to read.
+  The owner's 5-minute check below is then only: can Claude read that file and make a new file in the inbox folder (it already does both in the CRM).
+- Difference from the CRM: the phone applies the updates, not the script (the app's rules, Undo and the "Ask me first / Add at once" switch).
+  The script only hands the inbox files to the phone on Sync and then renames them "Taken … ".
+- Not copied: the CRM's hourly job and its "deploy code to Apps Script from GitHub". The owner pastes the script once (Settings → Copy the script);
+  the script checks its own version and the app says "Update the script" when it is old.
 
 **Before building: a 5-minute check by the owner** (give step-by-step words). In claude.ai, with a test sheet that has 3 tabs and about 50 rows, ask Claude to:
 (a) read all three tabs, (b) add a row at the bottom of one tab, (c) make a new text file in a Drive folder. Write the answers here.
