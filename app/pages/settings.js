@@ -8,6 +8,7 @@ import { viewSheet } from './contacts-panels.js';
 import { MODE, isShadchan, switchMode } from '../js/mode.js';
 import { exportSheet, importBackup } from './backup-sheet.js';
 import { CLAUDE_INSTRUCTIONS, FORMAT_VERSION, copyInstructions } from './claude-import.js';
+import { onlineSection, cleanup as cleanupOnline } from './settings-online.js';
 
 let unsub = null;
 
@@ -36,6 +37,9 @@ export async function render(root) {
   const radio = (name, value, label, hint, current, onChange) => h('label', {},
     h('input', { type: 'radio', name, value, checked: current === value || null, onChange: () => onChange(value) }),
     h('span', {}, label, h('small', {}, hint)));
+
+  const online = await onlineSection(fold, toggle);
+  if (!live()) return;
 
   const fileInput = h('input', { type: 'file', accept: 'application/json,.json', 'data-id': 'settings.import-file', onChange: async (e) => { const f = e.target.files[0]; e.target.value = ''; await importBackup(f); } });
 
@@ -67,6 +71,8 @@ export async function render(root) {
         toast(ok ? 'Done — storage is kept permanently' : 'The browser did not agree yet. Install the app on the home screen, then try again.', 5000);
         if (live()) { root.innerHTML = ''; render(root); }
       } }, 'Ask the browser to keep it') : null),
+
+    online,
 
     section('Appearance', 'settings.appearance',
       h('div', { class: 'radio-list', 'data-id': 'settings.theme-choice' },
@@ -152,6 +158,6 @@ export async function render(root) {
   });
 }
 let redrawTimer = 0;
-export function destroy() { unsub && unsub(); unsub = null; gen++; clearTimeout(redrawTimer); }
+export function destroy() { unsub && unsub(); unsub = null; gen++; cleanupOnline(); clearTimeout(redrawTimer); }
 
 function fact(k, v) { return h('div', { class: 'fact' }, h('dt', {}, k), h('dd', {}, v)); }

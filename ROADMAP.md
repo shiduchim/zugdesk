@@ -37,7 +37,8 @@ Home block looks: `spec/shadchan/home-options.html` (Home is made from blocks, d
 | S5 | Find a match and Send | Opus | ✅ done (12 Nov 2026) |
 | S6 | Check everything at phone and computer sizes; locked backup file; decide the address; test round with 3–5 shadchanim | Opus | 🟡 app part done (13 Nov 2026); owner: address + test round (`spec/shadchan/test-round.md`) |
 | S7 | Phone and computer in step — by moving the backup file (owner: nothing online for now) | **Fable** | done |
-| S8 | Automatic phone–computer sync (online). Plan: `spec/shadchan/build-notes.md` section 12 | **Fable** | not now (owner: later) |
+| S8a | Online copy in Google Sheets, phone → sheet (Single Mode). Plan: `spec/shadchan/build-notes.md` section 12 | Opus | done (needs the owner's phone test with a real sheet) |
+| S8b | Claude's changes come in with Sync (no copy and paste) | Opus | not started ("Build S8b from build-notes section 12") |
 
 ## Stage notes
 (Claude adds a 2–3 line summary here at the end of each stage: what was built, what's left, known problems.)
