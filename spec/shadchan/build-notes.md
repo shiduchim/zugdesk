@@ -180,33 +180,54 @@ device's files) and is locked with a password by default (section 10).
 - Known limits: something erased for good (Delete forever, 30-day clean-up, Undo of a new record) can come back from an older file of the other device,
   as a deleted item. Settings (prefs) still come from the file. A later online way only has to move the same file and call Merge.
 
-## 12. Plan for S8: automatic sync (not built; owner wants it later)
+## 12. Plan for S8: online copy in Google Sheets (not built; owner decided Nov 2026)
 
-Start a new chat with: "Read CLAUDE.md. Build S8 from build-notes section 12." Use Fable (or Opus with a Fable review at the end).
+Start a new chat with: "Read CLAUDE.md. Build S8 from build-notes section 12." Use Opus; ask the owner before a Fable review at the end.
 
-**Owner decides first (one question):** which place holds the file between devices.
-- **Dropbox (recommended)**: each shadchan connects their own Dropbox once. No server. The owner registers one free Dropbox app
-  (gets an "app key"; Claude gives the steps). Only the key goes in the code; it is not a secret (sign-in with PKCE, no password stored).
-- **Own locked mailbox**: a tiny server (e.g. Cloudflare Worker + storage, free tier) holding only the locked file; devices pair with a
-  6-digit code. No account for shadchanim, but the owner must keep the server running.
-- Google Drive: not recommended (asks to sign in again about every hour; iPhone unconfirmed).
-- Ask the test-round testers first: which cloud accounts they have, and whether their filter (NetFree / TAG) opens dropbox.com.
+**Owner's decision (replaces the earlier Dropbox / own-mailbox plan):**
+- For the owner only, for now. Settings gets an **"Online copy (Google Sheets)"** switch, **off by default**. Off = the app works exactly as today
+  (phone only). Other people's apps never touch it unless they set it up themselves.
+- Why Sheets: the owner wants Claude (claude.ai with the Google Sheets / Drive connector) to read and update the data, e.g. paste a WhatsApp
+  export into Claude and say "update my ZugDesk sheet". The phone then picks up the changes with Sync.
+- Both modes, but **Single Mode first** (that is what the owner uses). Shadchan Mode can use the same code with its own sheet later.
+- Data in the sheet is **not locked** (Claude must read it). It sits in the owner's own Google account. Say this plainly in Settings.
+- The phone stays the main copy and works fully offline; the sheet is a second copy.
 
-**How it works (same for both places), building on S6/S7:**
-1. The unit is the same **locked backup file** (`js/backup.js` `lock`/`unlock`), without attached files (`exportAll({ files: false })`).
-   The sync password is asked once per device and kept on that device only (it never leaves it).
-2. "Sync now" = download the remote file → `unlock` → `store.importAll(json, 'merge')` (newest copy wins, already built in S7)
-   → make a fresh export → `lock` → upload, overwriting. If the upload finds the file changed meanwhile (Dropbox `rev` / server version),
-   repeat once.
-3. Runs: when the app opens, when it comes back to the front, and a few seconds after a change (debounced). Never while offline.
-4. Settings → "Phone and computer" section: Connect / Disconnect, the sync password, "Last synced …", "Sync now", and a plain error line.
-   New code in `js/sync.js` (+ `js/sync-dropbox.js` or `js/sync-mailbox.js`); every new element gets a `data-id`.
-5. Attached files: later, one remote file per attachment (by id), uploaded once, downloaded when missing.
+**Pieces:**
+1. **The sheet.** One Google Sheet, one tab per store that holds user data
+   (contacts, people, notes, events, followUps, folders, sources, interests, offers, tries, stageEvents, dateEvents, profile, profileVersions, shares).
+   Not synced: attachments (photos/files stay on the phone), activity, device-only prefs (theme, labels, layout).
+   Each row = one record. Fixed first columns: `id`, `updatedAt`, `deletedAt`, `changedBy` (`app` / `claude` / `me`).
+   Then the record's top-level fields, one column each, readable (names, dates as YYYY-MM-DD HH:MM, statuses as words).
+   Nested values (answers, lists) go into one cell as JSON. Unknown columns Claude adds are kept, not lost.
+   Extra tabs: **`Erased`** (id, store, date: things erased for good, uses the existing erased list) and **`For Claude`**: short rules
+   for Claude (see 4).
+2. **The bridge: a Google Apps Script** bound to the sheet, deployed as a web app (Execute as: me; Who has access: anyone with the link).
+   Protected by a long random **sync key** kept in the script's properties and sent by the app; wrong key = refused.
+   Two actions: `pull(since)` returns rows changed after `since`; `push(rows)` writes rows by id (adds missing ones). POST with
+   `Content-Type: text/plain` to avoid the browser pre-check; the app follows Google's redirect.
+   The script text lives in the repo (`app/sync/zugdesk-sheet.gs`) and Settings has a "Copy the script" button.
+   Why a script, not Google sign-in from the app: no sign-in that runs out every hour, works on iPhone, and the owner's CRM already uses this way
+   (so the filter lets script.google.com through).
+3. **In the app** (`js/sync.js` and `js/sync-sheets.js`; every new element gets a `data-id`):
+   - Settings section "Online copy": switch, the web app address, the sync key, "Sync now", "Last synced …", a plain error line,
+     and step-by-step setup (make the sheet → Extensions → Apps Script → paste → Deploy → paste the address here).
+     A "Make the sheet ready" step fills the tabs and headers on first sync.
+   - **Sync** = pull rows changed since last sync → merge (newest `updatedAt` wins per record, the S7 rule; erased ids are skipped)
+     → push everything changed on the phone since last sync → save "last synced". If a push fails, keep the list and try next time.
+   - Runs: Sync now button, when the app opens, when it comes back to the front, and about 10 s after a change. Never while offline.
+     Show a small "Synced" / "Could not reach Google" line; never block the screen.
+   - **Changed by Claude:** rows that come in with `changedBy = claude` are listed after Sync ("Claude changed 3 things: Shira: date added …")
+     with **Undo** per item. Then the app sets `changedBy` back to `app` on the next push.
+4. **Rules for Claude** (the `For Claude` tab, also in Settings to copy): find people by name and check the city / shadchan before changing;
+   never change `id`; set `updatedAt` to now and `changedBy` to `claude` on every row changed; new rows get an id starting with `c_`
+   and all links filled (e.g. an offer's personId); add to notes rather than overwrite; when unsure, ask the owner instead of guessing.
 
-**Known gaps to fix in S8:**
-- Things erased for good (Delete forever, 30-day clean-up) can return from the other device. Fix: keep a small list of erased ids with
-  dates (a "tombstone" list) inside the backup, and skip those ids on Merge.
-- Settings (prefs) are copied from the file; device-only ones (theme, labels, layout) should stay per device.
-- Single Mode erases at once, so its deletes do not sync; sync Shadchan Mode only, unless the owner wants both.
-- Must still work fully offline; filters may block the sync host: show "Could not reach Dropbox" and carry on.
-- Test with two Playwright contexts (as in S7) and then on the owner's phone + computer.
+**Things to be careful about:**
+- Times: store `updatedAt` as ISO in UTC in the cell; Claude must use the same form (the tab says so). A badly typed row: skip it and list it as
+  "Could not read row 12 in People", never crash.
+- Sheet limits: one call reads/writes all changed rows at once (batch), not one call per row (Apps Script is slow).
+- A first sync with an empty sheet uploads everything; a first sync on a new phone with a full sheet downloads everything (use Merge).
+- Deleting: Recently deleted works in both modes now (`deletedAt` column); Delete forever writes to `Erased` so it does not come back.
+- Test with Playwright by faking the web app address (`page.route`) as in S7, then on the owner's phone with a real sheet.
+- Later (not now): other users with their own sheet ("Make a copy" link), or a locked online copy (Supabase or own mailbox) if privacy is needed.
