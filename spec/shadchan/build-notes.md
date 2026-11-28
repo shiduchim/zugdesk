@@ -180,33 +180,142 @@ device's files) and is locked with a password by default (section 10).
 - Known limits: something erased for good (Delete forever, 30-day clean-up, Undo of a new record) can come back from an older file of the other device,
   as a deleted item. Settings (prefs) still come from the file. A later online way only has to move the same file and call Merge.
 
-## 12. Plan for S8: automatic sync (not built; owner wants it later)
+## 12. Plan for S8: online copy in Google Sheets (not built; owner decided Nov 2026; plan reviewed 28 Nov 2026)
 
-Start a new chat with: "Read CLAUDE.md. Build S8 from build-notes section 12." Use Fable (or Opus with a Fable review at the end).
+Two stages. "Read CLAUDE.md. Build S8 from build-notes section 12." builds **S8a only**. S8b starts with
+"Read CLAUDE.md. Build S8b from build-notes section 12." Use Opus; ask the owner before a Fable review at the end.
 
-**Owner decides first (one question):** which place holds the file between devices.
-- **Dropbox (recommended)**: each shadchan connects their own Dropbox once. No server. The owner registers one free Dropbox app
-  (gets an "app key"; Claude gives the steps). Only the key goes in the code; it is not a secret (sign-in with PKCE, no password stored).
-- **Own locked mailbox**: a tiny server (e.g. Cloudflare Worker + storage, free tier) holding only the locked file; devices pair with a
-  6-digit code. No account for shadchanim, but the owner must keep the server running.
-- Google Drive: not recommended (asks to sign in again about every hour; iPhone unconfirmed).
-- Ask the test-round testers first: which cloud accounts they have, and whether their filter (NetFree / TAG) opens dropbox.com.
+**Owner's decision (replaces the earlier Dropbox / own-mailbox plan):**
+- For the owner only, for now. Settings gets an **"Online copy (Google Sheets)"** switch, **off by default**. Off = the app works exactly as today
+  (phone only, no request outside the app's address). Other people's apps never touch it unless they set it up themselves.
+- Why Sheets: the owner wants Claude (claude.ai with the Google Sheets / Drive connector) to read and update the data, e.g. paste a WhatsApp
+  export into Claude and say "update my ZugDesk sheet". The phone then picks up the changes with Sync.
+- Both modes, but **Single Mode first** (that is what the owner uses). Sync runs only while the app is in Single Mode; in Shadchan Mode the
+  section says "coming later". Shadchan Mode gets its own sheet later with the same code.
+- Data in the sheet is **not locked** (Claude must read it). It sits in the owner's own Google account, and it holds other people's details.
+  Say this plainly in Settings.
+- The phone stays the main copy and works fully offline; the sheet is a second copy.
 
-**How it works (same for both places), building on S6/S7:**
-1. The unit is the same **locked backup file** (`js/backup.js` `lock`/`unlock`), without attached files (`exportAll({ files: false })`).
-   The sync password is asked once per device and kept on that device only (it never leaves it).
-2. "Sync now" = download the remote file → `unlock` → `store.importAll(json, 'merge')` (newest copy wins, already built in S7)
-   → make a fresh export → `lock` → upload, overwriting. If the upload finds the file changed meanwhile (Dropbox `rev` / server version),
-   repeat once.
-3. Runs: when the app opens, when it comes back to the front, and a few seconds after a change (debounced). Never while offline.
-4. Settings → "Phone and computer" section: Connect / Disconnect, the sync password, "Last synced …", "Sync now", and a plain error line.
-   New code in `js/sync.js` (+ `js/sync-dropbox.js` or `js/sync-mailbox.js`); every new element gets a `data-id`.
-5. Attached files: later, one remote file per attachment (by id), uploaded once, downloaded when missing.
+**What the review changed, and why (do not go back to the first plan):**
+- First plan: Claude edits cells in the data tabs, the phone pulls rows and "newest `updatedAt` wins per record". Problems found:
+  - It loses data. Claude changes the city in the sheet, the owner changes the phone number of the same person on the phone: whichever copy
+    has the later time replaces the whole record, and the other change is gone without a word.
+  - It trusts Claude's clock and typing. A forgotten or badly typed `updatedAt` means the change is never picked up, or it wins when it should not.
+  - A row cannot carry a record safely. Records have lists and nested parts (`contactCards`, `answers`, `contactIds`), text numbers (`age: '29'`),
+    three kinds of dates (`at` is ISO in UTC, `dueAt` is `YYYY-MM-DD`, a date's `when` is local `YYYY-MM-DDTHH:MM`). Sheets turns such cells into
+    numbers and dates, drops leading zeros of phone numbers, cuts a cell at 50 000 characters and runs anything that starts with `=`.
+  - Raw edits skip the app's rules. A shidduch answer is not one cell: it also moves the lane, writes History and (Shadchan Mode) the singles' status.
+  - The Drive connector seen in this project can read a file and make a new file, but it has **no tool to change a cell**. The owner's claude.ai
+    may differ; it must be checked first (below).
+- New rule (simplest safe one): **the data tabs go one way only, phone → sheet. Claude never writes records.** Claude reads the tabs, then leaves
+  its changes in one separate place ("From Claude"). The phone picks them up with Sync, shows them, and applies each one to **its own current copy**
+  with the app's own code. So there is no merge, no clock to compare, nothing Sheets can spoil on the way back, and Undo already exists
+  (the "Add from paste" preview in `pages/claude-import.js`).
+- The sheet is **not a backup** (owner: fine). A new phone still starts from a backup file (sections 10 and 11); the backup reminder stays.
 
-**Known gaps to fix in S8:**
-- Things erased for good (Delete forever, 30-day clean-up) can return from the other device. Fix: keep a small list of erased ids with
-  dates (a "tombstone" list) inside the backup, and skip those ids on Merge.
-- Settings (prefs) are copied from the file; device-only ones (theme, labels, layout) should stay per device.
-- Single Mode erases at once, so its deletes do not sync; sync Shadchan Mode only, unless the owner wants both.
-- Must still work fully offline; filters may block the sync host: show "Could not reach Dropbox" and carry on.
-- Test with two Playwright contexts (as in S7) and then on the owner's phone + computer.
+**Owner's note (Nov 2026):** their CRM already has Claude changing Google Sheets cells. The owner will ask the CRM chat how it does it
+(which connector or script). Read that answer here before S8b; if Claude can edit cells reliably, (b) below is answered yes.
+
+**Before building: a 5-minute check by the owner** (give step-by-step words). In claude.ai, with a test sheet that has 3 tabs and about 50 rows, ask Claude to:
+(a) read all three tabs, (b) add a row at the bottom of one tab, (c) make a new text file in a Drive folder. Write the answers here.
+- (a) fails or only the first tab is read → stop and tell the owner; S8 needs a different shape.
+- (b) works → S8b uses the `From Claude` tab. Only (c) works → S8b uses a Drive folder "ZugDesk inbox" instead (same content, one file per update).
+- S8a needs only (a).
+
+### S8a: the online copy (phone → sheet). Claude can read it; its answers still come in by Paste, as today
+
+1. **The sheet.** One Google Sheet, kept private (never shared by link). One tab per store, named exactly like the store:
+   `people`, `contacts`, `offers`, `tries`, `dateEvents`, `stageEvents`, `notes`, `events`, `followUps`, `sources`, `interests`, `folders`.
+   Not sent: `profile`, `profileVersions`, `shares` (not needed for WhatsApp updates; later if asked), `attachments`, `activity`, `meta`, prefs.
+   Not sent: demo records (`demo: true`), so Claude never matches a name to an invented person; and records in Recently deleted.
+   - Each row = one record. A **fixed column list per store, written in `js/sync-sheets.js`**: `id` first, then the fields from the real records
+     (check `seed.js` and the forms, not this note), `updatedAt` last, then `other` (any remaining top-level fields as `name: value` text).
+   - Everything is written **as readable text**, because nothing is read back: lists joined with ", "; `contactCards` as "shadchan: Mrs. Cohen 053…; mother: …";
+     `answers` as "pStatus: Never been married; …"; true / false as yes / no; ISO times as `YYYY-MM-DD HH:MM` in the phone's time;
+     `dueAt` and `when` as they are. Id fields stay ids (Claude needs them); next to `contactIds` / `personIds` / `personId` / `contactId` add a names column.
+   - `updatedAt` is written exactly as stored. It is only ever compared with "is it the same text", never "which is later".
+   - A cell longer than 45 000 characters is cut, ending with "… (cut; the full text is in the app)".
+   - Extra tab **`For Claude`**: what each tab is, that the tabs are a copy ("changes typed here are not picked up and can be overwritten"),
+     and until S8b: "answer with a ZUGDESK block as in my instructions". The script marks the data tabs with an edit warning (`protect().setWarningOnly(true)`).
+2. **The bridge: a Google Apps Script** bound to the sheet, deployed as a web app: Execute as **Me**, Who has access **Anyone**
+   (not "Anyone with a Google account": that shows a sign-in page and the app's request fails).
+   - The app calls it with `fetch(address, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON, redirect: 'follow', credentials: 'omit' })`.
+     Plain text and no other headers = no browser pre-check (the script cannot answer one). Google answers with a redirect to
+     `script.googleusercontent.com`, which the browser follows by itself. **Both addresses must pass the owner's filter**: test on the phone first.
+   - Everything goes in the POST body, the key too. Never in the address (no `?key=`), never a GET.
+   - `doPost` is one `try / catch` and **always answers JSON** (`ContentService … MimeType.JSON`): `{ ok, version, … }` or `{ ok: false, error }`.
+     A crash page from Google has no JSON: the app reads the answer as text, tries `JSON.parse`, and on failure says "Could not reach Google".
+   - Every action first checks the key, then takes `LockService.getScriptLock()` with `tryLock(20000)`. No lock = `{ ok: false, error: 'busy' }`; the app tries again later.
+   - Actions (S8a): `ping` (for "Test connection"); `state({ tabs })` → for each tab its header row and the list of `[id, updatedAt]`, makes missing tabs,
+     and says which device wrote last; `write({ tab, header, rows, removeIds, replace, device })`.
+   - `write` reads the tab once (`getDisplayValues`), changes rows by id in memory, takes out `removeIds`, then writes the whole tab back with **one**
+     `setValues` and clears what is left below. Never one call per row. Before writing, the range is set to plain text (`setNumberFormat('@')`), and a value
+     that starts with `=` or a plus sign gets a leading apostrophe: dates, numbers, phone numbers (leading 0 / 00) and formulas all stay text.
+   - Limits: Google allows a call 6 minutes, but the app gives up after 60 s. At most 1 000 rows per call (first upload = several calls, show "Uploading 3 of 12").
+     Writing by id can be repeated safely, so a call whose answer got lost is simply sent again.
+   - The script text lives in the repo (`app/sync/zugdesk-sheet.gs`, with `const VERSION`), Settings has a "Copy the script" button. The app expects a version;
+     an older one shows "The script in your sheet is old" with the steps (paste → Deploy → Manage deployments → Edit → New version: the address stays the same;
+     "New deployment" would make a new address).
+   - The script has **no action that sends the records out**. Someone who got the address and the key could spoil the sheet (the next Sync repairs it,
+     and Sheets keeps a version history) but could not read the data through the script.
+   - Why a script, not Google sign-in from the app: no sign-in that runs out every hour, works on iPhone, and the owner's CRM already uses this way.
+3. **The key.** Made by the app (`crypto.getRandomValues`, 32 bytes as hex). "Copy the script" puts it into the copied text (`const KEY = '…'`);
+   the file in the repo only has a placeholder. Never commit a real key or address.
+   - On the phone the address, key, device id and last-sync time live in their **own** localStorage entry (`zugdesk.sync.single`). Not in prefs, not in `meta`:
+     both travel inside backup files. localStorage is fine here: whoever can read it can already read all the data on the same phone.
+   - "New key" button = new key, copy the script again, deploy a new version. To cut the link completely: Manage deployments → Archive.
+   - Reset and Import with Replace **turn the switch off** (otherwise the sheet would be emptied or filled with the demo).
+4. **In the app** (`js/sync.js` = when to run; `js/sync-sheets.js` = rows and calls; every new element gets a `data-id`, colours and sizes from tokens):
+   - Settings section "Online copy" (`settings.online…`): the switch, the web app address, "Copy the script", "Test connection", "Sync now", "Last synced …",
+     one plain error line, and the setup steps in plain words (make a sheet → Extensions → Apps Script → paste → Deploy → Web app → Me / Anyone →
+     "Google hasn't verified this app" → Advanced → Go to … → Allow → paste the address here → Test connection).
+   - **Sync** = ask `state` → compare with the phone (`store.<collection>.list()`) → send rows whose id is missing or whose `updatedAt` text differs →
+     send `removeIds` for ids the phone no longer shows (deleted, erased, demo). The sheet itself says what it holds, so no "sent" list is kept on the phone
+     and an import, a restore or a hand-spoiled sheet all repair themselves. Header different from the app's column list → send that tab whole (`replace`).
+   - Safety stop: if one Sync would take out more than 20 rows **and** more than a quarter of a tab, do nothing and ask
+     "The phone has far fewer records than the sheet. Make the sheet match the phone?"
+   - One device only: `state` returns the last device id; if it is not this phone, ask before sending ("Another device is sending to this sheet").
+   - Runs: Sync now; when the app opens; when it comes back to the front (if 5 minutes passed); about 30 s after a change (`store.subscribe`), then only
+     the tabs that changed. One Sync at a time; a second request waits and runs once after. Never while offline. Never blocks the screen:
+     a small "Synced" / "Could not reach Google" line. No service worker change is needed (it leaves POST and other addresses alone).
+5. **Tests.** Playwright with a fake web app (`page.route` on the address, a small sheet in memory): first upload in parts; change one record → one row sent;
+   delete → row removed, restore → row back; erase forever → row removed; demo never sent; wrong key; "busy"; a non-JSON answer; offline; safety stop;
+   switch off = no request outside the app's address (keep the S6 check); the key is not in an exported backup.
+   Then on the owner's phone with a real sheet: these values must look the same in the sheet as in the app: `0044 7700 900123`, `052-555-0001`, `29`,
+   `2026-11-17`, `=1+1`, a Hebrew name, a 3-line note. Add the lines to `TESTS.md`. Raise `APP_VERSION`.
+
+### S8b: Claude's changes come in with Sync (no copy and paste)
+
+1. **Where Claude writes.** The `From Claude` tab (or the "ZugDesk inbox" folder, by the owner's check). One row = one update: `sent` (Claude's words, not used),
+   `text`, and two columns only the script fills: `key`, `status`. `text` is a **ZUGDESK block, the same format the app already reads**
+   (`CLAUDE_INSTRUCTIONS` / `parseBlock` in `pages/claude-import.js`). Claude adds rows at the bottom and changes nothing else.
+2. **Script:** action `inbox({ taken })`: gives every row without a `key` a new one, marks the rows named in `taken` with `status = taken <time>`, returns the rows
+   with no status. It reads with `getDisplayValues` and checks `getFormulas`: a cell holding a formula is not run through, it is returned as
+   "could not read" (a WhatsApp text can try to plant one). Folder form: read the new files, then move them to a "Done" folder.
+3. **App:** Sync also asks `inbox`. New updates are kept on the phone (own localStorage entry, with their keys; the last 500 keys are remembered so nothing is
+   added twice if an answer got lost). Home shows one line, "Claude sent 2 updates" (`home.claude-inbox`); a tap opens the existing preview
+   (`openImport(text)`), one update at a time: Add, or Skip. **Nothing changes the data before the owner taps Add**, and the existing Undo works.
+   This already covers new singles, shadchanim, to dos, answers and dates, with the duplicate check, in both modes.
+3b. **Owner's switch (Nov 2026: "a switch for both options, so I can see which I like better")**: Settings → Online copy →
+   "Claude's updates": **Ask me first** (default, as in 3) / **Add at once**. Add at once runs the same `openImport` code without the preview
+   on every Sync, then Home shows "Claude added 3 things" (`home.claude-added`); a tap lists each one (same wording as the preview) with **Undo** per item
+   and "Undo all". Same rules, same allowed fields, same duplicate check: only the tap is skipped. Anything the preview would mark as unsure
+   (possible duplicate, unknown id, Unclear) is **not** added at once; it waits in "Ask me first" style. Undo list kept for 7 days.
+4. **Changing a saved record** (what the old plan called "Changed by Claude"): a new block section, because now Claude can see ids:
+   `[Change]` · `Tab:` · `Id:` · `Field:` · `New:` · `Why:`. Raise `FORMAT_VERSION` to 4 and update `CLAUDE_INSTRUCTIONS` and the `For Claude` tab.
+   - The preview shows "Shira Adler · City: Beit Shemesh → Jerusalem · why". Add changes **that one field** on the phone's current record
+     (`store.save`, so the phone stamps the time). Other fields the owner changed meanwhile are untouched: this is the per-field rule.
+   - Allowed: the plain text fields of `people` and `contacts` only (name parts, age, city, occupation, about, looking, phone, email …: an exact list in code).
+     About / notes: `Add:` puts text at the end instead of replacing. Not allowed: ids, links, lists, anything in `offers` / `tries` / dates
+     (those go through `[Update]` / `[Date]`), and deleting. Unknown id, tab or field → the card says "Could not use this change" and stays a note.
+   - Undo puts the old value back only if the field still holds Claude's value.
+   - Values go through the existing `phoneOf` / `whenOf`; everything is shown as text (`h()`), never as HTML.
+5. **Rules for Claude** (`For Claude` tab, also in Settings to copy): read the tabs first; find people by name and check the city / shadchan; use the `id`
+   from the sheet for `[Change]`, never invent an id (new people are `[Single]` sections; the app makes the ids and the links); never edit the data tabs;
+   one new row per update; when unsure, write it under `Unclear` instead of guessing.
+6. **Tests:** fake web app with two updates → Home line → Add / Skip / Undo; the same update offered twice is added once; a `[Change]` to a field the phone
+   also changed elsewhere keeps both; a not-allowed field; a formula cell. Then the owner's real round: WhatsApp export → Claude → Sync → Home.
+
+**Later (not now):** `profile` and shares in the sheet; Shadchan Mode's own sheet; other users ("Make a copy" link); getting the data back **from** the sheet
+(would need a full exact copy of each record in the sheet and a three-way compare: do not build it as "newest wins"); a locked online copy
+(Supabase or own mailbox) if privacy is needed.
