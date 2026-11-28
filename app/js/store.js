@@ -12,7 +12,7 @@ import { makeDemoContacts, makeDemoActivity, makeDemoPeople, makeDemoShidduchim,
 const DB = isShadchan ? SHADCHAN_DB : SINGLE_DB;
 const { idb } = DB;
 export const SCHEMA_VERSION = DB.version;
-export const APP_VERSION = '0.9.8'; // raise the last number with each batch of changes, so Settings shows whether the phone has the update
+export const APP_VERSION = '0.9.9'; // raise the last number with each batch of changes, so Settings shows whether the phone has the update
 export const STAGE = isShadchan ? 'S6' : 8; // last finished stage of this mode (shown in Settings → About)
 
 const listeners = new Set();
@@ -511,8 +511,19 @@ export async function importAll(json, mode = 'replace') {
     // The mode is this device's own choice; a backup never switches it.
     for (const [k, v] of Object.entries(json.prefs)) if (k in PREF_DEFAULTS && k !== 'mode') setPref(k, v);
   }
+  if (mode === 'replace') turnOffSync(); // the sheet must not be emptied or filled from a replaced device
   emit({ store: '*', type: 'import', total });
   return { total, keptHere };
+}
+
+// Online copy (S8a, js/sync.js): its address and key live in their OWN localStorage entry, never in prefs or
+// meta (both travel inside backup files). Reset and Import with Replace switch it off.
+export const SYNC_KEY = 'zugdesk.sync.single';
+export function turnOffSync() {
+  try {
+    const c = JSON.parse(localStorage.getItem(SYNC_KEY) || 'null');
+    if (c && c.on) localStorage.setItem(SYNC_KEY, JSON.stringify({ ...c, on: false, note: 'Switched off by Reset or Import (Replace). Check the sheet, then switch on again.' }));
+  } catch {}
 }
 
 // Deletes both modes' records and the settings. The app stays in the mode it is in.
@@ -521,6 +532,7 @@ export async function resetAll({ reseed = true } = {}) {
   await SHADCHAN_DB.deleteDatabase();
   try {
     localStorage.removeItem(PREF_KEY); localStorage.removeItem(BACKUP_KEY);
+    turnOffSync();
     if (isShadchan) localStorage.setItem(PREF_KEY, JSON.stringify({ mode: 'shadchan', theme: 'dark', darkDefaultV1: true }));
   } catch {}
   if (reseed) await init(); else await setMeta('seeded', { at: now(), count: 0 });

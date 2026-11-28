@@ -10,3 +10,8 @@
 .set-fold>summary{display:list-item;cursor:pointer;min-height:var(--touch-min);padding-top:10px;color:var(--muted)}
 .set-fold>summary .eyebrow{display:inline}
 .set-fold[open]>summary{margin-bottom:8px}
+/* Online copy (S8a) */
+.settings .online-error{color:var(--danger)}
+.settings .online-steps{margin:8px 0 0;padding-left:20px;color:var(--muted);font-size:var(--font-sm)}
+.settings .online-steps li{margin-bottom:6px}
+.settings .online-question{border:1px solid var(--danger-edge);background:var(--danger-bg);border-radius:var(--radius);padding:8px 12px;margin:8px 0}

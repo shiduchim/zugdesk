@@ -180,7 +180,7 @@ device's files) and is locked with a password by default (section 10).
 - Known limits: something erased for good (Delete forever, 30-day clean-up, Undo of a new record) can come back from an older file of the other device,
   as a deleted item. Settings (prefs) still come from the file. A later online way only has to move the same file and call Merge.
 
-## 12. Plan for S8: online copy in Google Sheets (not built; owner decided Nov 2026; plan reviewed 28 Nov 2026)
+## 12. Plan for S8: online copy in Google Sheets (S8a built 28 Nov 2026, S8b not built; owner decided Nov 2026; plan reviewed 28 Nov 2026)
 
 Two stages. "Read CLAUDE.md. Build S8 from build-notes section 12." builds **S8a only**. S8b starts with
 "Read CLAUDE.md. Build S8b from build-notes section 12." Use Opus; ask the owner before a Fable review at the end.
@@ -325,6 +325,19 @@ Two stages. "Read CLAUDE.md. Build S8 from build-notes section 12." builds **S8a
    one new row per update; when unsure, write it under `Unclear` instead of guessing.
 6. **Tests:** fake web app with two updates → Home line → Add / Skip / Undo; the same update offered twice is added once; a `[Change]` to a field the phone
    also changed elsewhere keeps both; a not-allowed field; a formula cell. Then the owner's real round: WhatsApp export → Claude → Sync → Home.
+
+### What S8a added (built 28 Nov 2026)
+
+- Files: `js/sync-sheets.js` (column lists `COLUMNS`, `toRow`, `call`, `chunks`), `js/sync.js` (settings, `syncNow`, `start`; `SCRIPT_VERSION = 1`),
+  `pages/settings-online.js` (Settings section `settings.online…`), `sync/zugdesk-sheet.gs` (the Apps Script, `VERSION = 1`, key placeholder `PASTE_KEY_HERE`).
+  `app.js` starts sync in Single Mode only. `store.SYNC_KEY` / `store.turnOffSync()` (Reset, Import with Replace).
+- Script actions: `ping`, `state`, `write`, and `publish` (sent once at the end of a Sync that wrote anything): rebuilds the text file
+  "ZugDesk for Claude" in the Drive folder "ZugDesk" (every tab as CSV in one file). The file id is kept in the script's properties.
+- A background question (other device / safety stop) is kept in the sync settings and shown in Settings with "Send from this phone" / "Make it match" or "No, switch off".
+  A background error shows one small toast; the same error is not repeated.
+- Known limit: a …Name / …Names column is refreshed only when that row itself changes (a renamed contact keeps its old name in other tabs' rows until they change).
+- Tested with a fake web app (Playwright, all of section 5 except the real-phone round). **Not tested yet:** a real Google sheet and the owner's filter
+  (both script.google.com and script.googleusercontent.com must pass), and Sheets keeping `=1+1`, `0044 …`, `052-…` as text: owner's phone round.
 
 **Later (not now):** `profile` and shares in the sheet; Shadchan Mode's own sheet; other users ("Make a copy" link); getting the data back **from** the sheet
 (would need a full exact copy of each record in the sheet and a three-way compare: do not build it as "newest wins"); a locked online copy

@@ -14,7 +14,7 @@ The owner is not a programmer and tests on a phone. They send short change reque
 | `ROADMAP.md` | Stages and checkboxes | Update the checkboxes when a stage step is done |
 | `spec/shadchan/` | Shadchan Mode (second mode, being built in stages S1–S7): `design.md` (approved design), `build-notes.md` (how it is built: **read before any S stage**), `research.md` (survey), `screens.html` (sketches) | No survey raw data in the repo |
 
-**Reminder for later:** when the owner sends "Read CLAUDE.md. Build S8 from build-notes section 12", that starts the Shadchan Mode S8 build (read `spec/shadchan/build-notes.md` section 12). Do not build S8 until that exact message arrives.
+**Reminder for later:** S8a (online copy in Google Sheets) is built. "Read CLAUDE.md. Build S8b from build-notes section 12" starts S8b (read `spec/shadchan/build-notes.md` section 12, including "What S8a added"). Do not build S8b until that exact message arrives.
 
 Spec files: `00-overview` · `build-handoff` (architecture + acceptance rules — read for every build stage) ·
 `home` · `contacts` · `add-person` (also Add Shadchan) · `offers-cards` · `shidduchim` · `my-profile` ·
@@ -36,6 +36,7 @@ These files are large: use grep / read in parts, never read a whole file unless 
 - One shared data store in `app/js/store.js` (IndexedDB, versioned schema, export/import/reset).
   Pages never keep their own copies of records — see `spec/build-handoff.md` section C.
 - Installable on the phone (manifest + service worker). No outside services: fonts are inside the app (`app/fonts`).
+  The one exception is the owner's own Google Sheet (S8a, `js/sync.js`), off by default; switched off = no request outside the app's address.
 - Visual style: Claude minimalist look from `source/My Profile.html` (Inter / JetBrains Mono, warm light).
 - **Every colour, corner, shadow and font is a token in `app/css/tokens.css`.** Page CSS and JS never write raw colours
   (no `#hex`, `rgb()`, numeric `border-radius` or `box-shadow`). A future warm theme = one file that redefines the tokens.
