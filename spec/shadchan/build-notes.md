@@ -211,7 +211,10 @@ Two stages. "Read CLAUDE.md. Build S8 from build-notes section 12." builds **S8a
   its changes in one separate place ("From Claude"). The phone picks them up with Sync, shows them, and applies each one to **its own current copy**
   with the app's own code. So there is no merge, no clock to compare, nothing Sheets can spoil on the way back, and Undo already exists
   (the "Add from paste" preview in `pages/claude-import.js`).
-- The sheet is **not a backup**. A new phone still starts from a backup file (sections 10 and 11); the backup reminder stays.
+- The sheet is **not a backup** (owner: fine). A new phone still starts from a backup file (sections 10 and 11); the backup reminder stays.
+
+**Owner's note (Nov 2026):** their CRM already has Claude changing Google Sheets cells. The owner will ask the CRM chat how it does it
+(which connector or script). Read that answer here before S8b; if Claude can edit cells reliably, (b) below is answered yes.
 
 **Before building: a 5-minute check by the owner** (give step-by-step words). In claude.ai, with a test sheet that has 3 tabs and about 50 rows, ask Claude to:
 (a) read all three tabs, (b) add a row at the bottom of one tab, (c) make a new text file in a Drive folder. Write the answers here.
@@ -293,6 +296,11 @@ Two stages. "Read CLAUDE.md. Build S8 from build-notes section 12." builds **S8a
    added twice if an answer got lost). Home shows one line, "Claude sent 2 updates" (`home.claude-inbox`); a tap opens the existing preview
    (`openImport(text)`), one update at a time: Add, or Skip. **Nothing changes the data before the owner taps Add**, and the existing Undo works.
    This already covers new singles, shadchanim, to dos, answers and dates, with the duplicate check, in both modes.
+3b. **Owner's switch (Nov 2026: "a switch for both options, so I can see which I like better")**: Settings → Online copy →
+   "Claude's updates": **Ask me first** (default, as in 3) / **Add at once**. Add at once runs the same `openImport` code without the preview
+   on every Sync, then Home shows "Claude added 3 things" (`home.claude-added`); a tap lists each one (same wording as the preview) with **Undo** per item
+   and "Undo all". Same rules, same allowed fields, same duplicate check: only the tap is skipped. Anything the preview would mark as unsure
+   (possible duplicate, unknown id, Unclear) is **not** added at once; it waits in "Ask me first" style. Undo list kept for 7 days.
 4. **Changing a saved record** (what the old plan called "Changed by Claude"): a new block section, because now Claude can see ids:
    `[Change]` · `Tab:` · `Id:` · `Field:` · `New:` · `Why:`. Raise `FORMAT_VERSION` to 4 and update `CLAUDE_INSTRUCTIONS` and the `For Claude` tab.
    - The preview shows "Shira Adler · City: Beit Shemesh → Jerusalem · why". Add changes **that one field** on the phone's current record
