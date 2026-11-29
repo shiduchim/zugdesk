@@ -6,12 +6,17 @@
 // What it does: the app sends its records (phone → sheet, one way). The script writes them into
 // one tab per kind of record, and keeps a read-only text file "ZugDesk for Claude" in a Drive
 // folder "ZugDesk" up to date for Claude to read. There is no action that sends records out.
+//
+// Version 2 adds "Keep my devices the same": each device keeps ONE locked file
+// "ZugDesk sync (locked)" in the same Drive folder. It is locked on the device with your sync
+// password before it is sent; this script cannot open it and never sees the password.
 
-const VERSION = 1;
+const VERSION = 2;
 const KEY = 'PASTE_KEY_HERE';
 const FOR_CLAUDE_TAB = 'For Claude';
 const DRIVE_FOLDER = 'ZugDesk';
 const DRIVE_FILE = 'ZugDesk for Claude';
+const SYNC_FILE = 'ZugDesk sync (locked)';
 
 const TAB_HELP = {
   people: 'Suggested people (ideas). contactIds = the shadchanim / contacts linked to them.',
@@ -39,6 +44,9 @@ function doPost(e) {
       if (body.action === 'state') return answer(state(body));
       if (body.action === 'write') return answer(write(body));
       if (body.action === 'publish') return answer(publish(body));
+      if (body.action === 'syncHead') return answer(syncHead());
+      if (body.action === 'syncGet') return answer(syncGet());
+      if (body.action === 'syncPut') return answer(syncPut(body));
       return answer({ ok: false, error: 'unknown action', version: VERSION });
     } finally { lock.releaseLock(); }
   } catch (err) {
@@ -170,4 +178,47 @@ function publish(body) {
 function csv(v) {
   const s = String(v == null ? '' : v);
   return /[",\n\r]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s;
+}
+
+// ---------- Keep my devices the same (version 2) ----------
+// rev counts the saves. A device sends the rev it last saw (baseRev); if another device saved in
+// between, the save is refused ('moved'): the device takes the newer file, merges, and tries again.
+function syncInfo() {
+  const p = PropertiesService.getScriptProperties();
+  return { rev: Number(p.getProperty('syncRev') || 0), schema: p.getProperty('syncSchema') || '', device: p.getProperty('syncDevice') || '', at: p.getProperty('syncAt') || '' };
+}
+
+function syncHead() {
+  const i = syncInfo();
+  return { ok: true, version: VERSION, rev: i.rev, schema: i.schema, device: i.device, at: i.at, serverTime: new Date().toISOString() };
+}
+
+function syncFile() {
+  const id = PropertiesService.getScriptProperties().getProperty('syncFileId');
+  if (!id) return null;
+  try { const f = DriveApp.getFileById(id); return f.isTrashed() ? null : f; } catch (err) { return null; }
+}
+
+function syncGet() {
+  const i = syncInfo();
+  const f = syncFile();
+  return { ok: true, version: VERSION, rev: f ? i.rev : 0, blob: f ? f.getBlob().getDataAsString('UTF-8') : '', serverTime: new Date().toISOString() };
+}
+
+function syncPut(body) {
+  const i = syncInfo();
+  if (Number(body.baseRev || 0) !== i.rev) return { ok: false, error: 'moved', version: VERSION, rev: i.rev };
+  const text = String(body.blob || '');
+  if (!text || text.charAt(0) !== '{') return { ok: false, error: 'empty file', version: VERSION };
+  let f = syncFile();
+  if (f) f.setContent(text);
+  else {
+    const folders = DriveApp.getFoldersByName(DRIVE_FOLDER);
+    const folder = folders.hasNext() ? folders.next() : DriveApp.createFolder(DRIVE_FOLDER);
+    f = folder.createFile(SYNC_FILE, text, MimeType.PLAIN_TEXT);
+  }
+  const p = PropertiesService.getScriptProperties();
+  const rev = i.rev + 1, at = new Date().toISOString();
+  p.setProperties({ syncFileId: f.getId(), syncRev: String(rev), syncSchema: String(body.schema || ''), syncDevice: String(body.device || ''), syncAt: at });
+  return { ok: true, version: VERSION, rev: rev, serverTime: at };
 }

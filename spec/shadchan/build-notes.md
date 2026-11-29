@@ -343,7 +343,7 @@ Two stages. "Read CLAUDE.md. Build S8 from build-notes section 12." builds **S8a
 (would need a full exact copy of each record in the sheet and a three-way compare: do not build it as "newest wins"); a locked online copy
 (Supabase or own mailbox) if privacy is needed.
 
-## 13. Plan for S9: phone and computer in step automatically (not built; owner asked 28 Nov 2026; Fable review)
+## 13. Plan for S9: phone and computer in step automatically (S9a built 29 Nov 2026; S9b, S9c not built; owner asked 28 Nov 2026; Fable review)
 
 "Read CLAUDE.md. Build S9a from build-notes section 13." builds **S9a only**. Use Opus.
 Owner's setup state (28 Nov 2026): sheet "zugdesk eliyahu" made, S8a script deployed from the **PC** (PC key), Test connection OK,
@@ -386,3 +386,31 @@ Note from the review: section 11's "something erased for good can come back" is 
 **Owner's setup once (after S9a):** PC: Copy the script → paste into Apps Script → Deploy → Manage deployments → pencil → New version.
 Phone: switch on "Keep my devices the same", choose a sync password (write it down), "Add another device" → copy the code.
 PC: "Join my phone" → paste the code → password → confirm.
+
+### What S9a added (built 29 Nov 2026)
+
+- Files: `js/devsync.js` (settings, rounds, triggers, the key, the "Changed on both devices" list), `pages/settings-devices.js`
+  (Settings section `settings.devices…`, both modes). `app.js` starts it in **both** modes (the file holds both). Script `VERSION = 2`:
+  `syncHead` → `{ rev, schema, device, at, serverTime }`, `syncGet` → `{ rev, blob }`, `syncPut({ baseRev, blob, schema, device })` → `{ rev }` or
+  `{ ok:false, error:'moved', rev }`. The file is "ZugDesk sync (locked)" in Drive folder "ZugDesk"; rev, file id, schema in script properties.
+  The S8a sheet part needs only v1; device sync says "script is old" below v2.
+- Address and key: the **same** as the online copy (`zugdesk.sync.single`). Connection code = `ZUGDESK-JOIN-1:` + base64 of `{ a, k }`;
+  "Join with a code" writes them into the S8a settings (with a question if this device had another sheet). "New key" on one device breaks the others
+  until they join again (said in the New key dialog).
+- Password: `backup.js` `keyForSync` (PBKDF2 once, not extractable), `lockWithKey` / `unlockWithKey`. The file has the same shape as a locked backup
+  (plus `sync: 1`), so Import backup opens it with the sync password. The salt belongs to the file; the device keeps `{ key, salt }` in its own
+  IndexedDB `zugdesk-devsync` (store `kv`). A file with another salt, or a key that does not open it → key dropped, "Type the sync password".
+  "Choose a new password" (forgot it) starts the file again from this device's records (`startOver`).
+- Own settings `zugdesk.devsync`: `on, lastRev, lastAt, dirty, device, error, note, needPassword`. `dirty` is set by any store change except the
+  sync's own import (`from: 'devsync'`). Round: head (clock check ±2 min against `serverTime`) → rev moved: get, unlock, `validateBackup` (newer → stop,
+  never push), `importAll(json, 'merge', { skipPrefs, since: lastAt, from: 'devsync' })` → dirty or file empty: `exportForSync` (no files, no demo, no prefs),
+  lock, put; refused (`moved`) → pull, merge, try again (3 tries). `lastAt` = the round's start time.
+- store.js: `importAll(…, { skipPrefs, since, from })` returns `changed` and `clashes`; meta rows no longer count as keptHere; a devsync import that changed
+  nothing does not emit (so S8a does not resend the sheet). `exportForSync`, `ownRecordCount`, `restoreCopy(db, store, rec)`, `DEVSYNC_KEY`.
+  `turnOffSync()` (Reset, Import with Replace) also switches device sync off and resets `lastRev` / `lastAt` (the next switch-on is a fresh join).
+- Clash rule: a record changed here after `lastAt` **and** in the file after `lastAt`, with a different `updatedAt`: the loser is kept in
+  "Changed on both devices" (max 200) with Restore (new time, so it wins next round). Meta is not checked.
+- First join (the file exists): own records (not demo) → "Make a backup first" / "Go on without"; only demo → "Take the demo out?". Then Merge.
+- Runs: 2 s after open, back to front after 5 min, 30 s after a change, when online, and every 5 min while visible (one small `syncHead`).
+- Tested with a fake web app, two browser contexts (scratch test, not in the repo). **Not tested yet:** the real script on Google, the owner's filter,
+  a large real file (size and time), iPhone Safari keeping the CryptoKey.

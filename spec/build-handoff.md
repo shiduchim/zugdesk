@@ -108,19 +108,19 @@ Status: recorded for future phase. No second app-wide skin, no Game/Neon recreat
 ## Session handoff
 _Live notes for /handoff. Everything above this section is the fixed spec: do not edit it._
 
-_Last updated: 2026-11-28 (S8a built and merged; S9 planned)_
+_Last updated: 2026-11-29 (S9a built)_
 
 ### Done
-- S8a online copy in Google Sheets (v0.9.9), merged in PR shiduchim/zugdesk#29 and published. Details: build-notes section 12, "What S8a added".
-- Owner set it up from the **PC**: sheet "zugdesk eliyahu", script deployed (PC key), Test connection = Connected, tabs made.
+- S8a online copy in Google Sheets (v0.9.9), merged in PR shiduchim/zugdesk#29. Owner's sheet "zugdesk eliyahu" is set up from the **PC** (PC key).
   Tip that worked: Apps Script fails with several Google accounts signed in (authuser) → do it in an Incognito window.
-- Fable review chose how to keep phone and PC the same: build-notes section 13 (S9a/b/c), ROADMAP updated.
+- S9a "Keep my devices the same" (v0.10.0): build-notes section 13, "What S9a added". Tested with a fake web app only.
 
 ### In progress
-- Nothing half-built. The phone (real data) is NOT connected to the sheet yet: wait for S9a's connection code instead of moving the script by WhatsApp.
-- PC: owner was told to switch "Send a copy to my sheet" off (its data is nearly empty). Check with the owner.
+- Nothing half-built. The phone (real data) is not connected yet.
 
-### Next
-- Owner sends "Read CLAUDE.md. Build S9a from build-notes section 13." (Opus).
-- After S9a: help the owner connect the phone (join code), then check the sheet values on the real data (TESTS.md S8a phone lines).
-- Still open from before: S8b (Claude's changes come in with Sync).
+### Next (owner, step by step)
+1. PC: Settings → Online copy → Copy the script → paste over the old text in Apps Script (Incognito) → save → Deploy → Manage deployments → pencil → Version: New version → Deploy.
+2. PC: Settings → Keep my devices the same → switch on → choose a sync password (write it down) → Add another device → Copy the code → send it to yourself.
+3. Phone: Settings → Keep my devices the same → Join with a code → paste → same password → "Make a backup first" → then it merges.
+4. Phone: switch on "Send a copy to my sheet" (Online copy); PC: keep it off (one sender). Then check TESTS.md S8a and S9a phone lines.
+- Still open: S8b (Claude's changes come in with Sync); S9b; S9c.
