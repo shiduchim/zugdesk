@@ -15,6 +15,7 @@ The owner is not a programmer and tests on a phone. They send short change reque
 | `spec/shadchan/` | Shadchan Mode (second mode, being built in stages S1–S7): `design.md` (approved design), `build-notes.md` (how it is built: **read before any S stage**), `research.md` (survey), `screens.html` (sketches) | No survey raw data in the repo |
 
 **Reminder for later:** S8a (online copy in Google Sheets) is built. "Read CLAUDE.md. Build S8b from build-notes section 12" starts S8b (read `spec/shadchan/build-notes.md` section 12, including "What S8a added"). Do not build S8b until that exact message arrives.
+S9a (phone and computer in step automatically) is built: see build-notes section 13, "What S9a added". S9b / S9c start only when the owner asks.
 
 Spec files: `00-overview` · `build-handoff` (architecture + acceptance rules — read for every build stage) ·
 `home` · `contacts` · `add-person` (also Add Shadchan) · `offers-cards` · `shidduchim` · `my-profile` ·

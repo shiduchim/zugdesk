@@ -49,6 +49,33 @@ export async function lock(json, password) {
   };
 }
 
+// Keep my devices the same (S9a): the same locked shape, but with a key made ONCE from the sync password
+// (making it takes about a second, too slow for every save). The salt belongs to the sync file and stays the same.
+export const newSalt = () => toB64(crypto.getRandomValues(new Uint8Array(16)));
+export const keyForSync = (password, saltB64) => keyFrom(password, fromB64(saltB64), ITERATIONS); // not extractable
+export async function lockWithKey(json, key, saltB64) {
+  let bytes = te.encode(JSON.stringify(json));
+  const zip = canZip() ? 'gzip' : '';
+  if (zip) bytes = await pipe(bytes, new CompressionStream('gzip'));
+  const iv = crypto.getRandomValues(new Uint8Array(12));
+  const data = await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, key, bytes);
+  return {
+    app: 'ZugDesk', locked: 1, sync: 1, note: 'Locked ZugDesk sync file. It opens with the sync password (Settings, Backup, Import backup).',
+    exportedAt: json.exportedAt, noFiles: json.noFiles || undefined,
+    kdf: { name: 'PBKDF2', hash: 'SHA-256', iterations: ITERATIONS, salt: saltB64 },
+    cipher: { name: 'AES-GCM', iv: toB64(iv) }, zip, data: toB64(data),
+  };
+}
+// Throws Error('wrong-password') when the key does not open it.
+export async function unlockWithKey(file, key) {
+  if (file.zip && !canZip()) throw new Error('This browser cannot open packed files. Try it in Chrome or a newer Safari.');
+  let bytes;
+  try { bytes = new Uint8Array(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: fromB64(file.cipher.iv) }, key, fromB64(file.data))); }
+  catch { throw new Error('wrong-password'); }
+  if (file.zip === 'gzip') bytes = await pipe(bytes, new DecompressionStream('gzip'));
+  return JSON.parse(td.decode(bytes));
+}
+
 export const isLocked = (json) => !!(json && json.app === 'ZugDesk' && json.locked);
 
 // Throws Error('wrong-password') when the password does not open it.

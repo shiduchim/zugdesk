@@ -108,18 +108,19 @@ Status: recorded for future phase. No second app-wide skin, no Game/Neon recreat
 ## Session handoff
 _Live notes for /handoff. Everything above this section is the fixed spec: do not edit it._
 
-_Last updated: 2026-11-26 (profile pages review done; whole-app check started)_
+_Last updated: 2026-11-29 (S9a built and set up; PR shiduchim/zugdesk#30 open)_
 
-### Done (branch `claude/wonderful-albattani-z685cv`, version 0.9.1, published)
-- Profile pages review (My Profile, Single person card, Shadchan single card): see `spec/profile-pages-review.md`.
-- Easier editing: tap a fact = that row edits in place (Saved · Undo); Facts pencil = edit all; Cancel / Save in the bottom bar (`editDock` in ui.js, rides above the keyboard via `--vv-kb`).
-- APP_VERSION in store.js: raise the last number with each batch so Settings → About shows if the phone updated.
-- GitHub Pages publish failed for a few hours on Nov 25 (GitHub side); a later workflow_dispatch run worked.
+### Done
+- S9a "Keep my devices the same" (v0.10.x): build-notes section 13, "What S9a added". Sync password minimum is 4 (owner request).
+- Owner set it up: PC script v2, PC switched on, phone joined with the code. PC then asked "Type the sync password" (red line); owner typed it and the PC started "Uploading" to the sheet (PC's "Send a copy to my sheet" is on).
+- Single Mode: "Delete this shidduch" on Open details (v0.10.1).
 
 ### In progress
-- Nothing open. Whole-app bug check and the approved improvements (1, 2, 7, 8, 9, 10, 11, 12) are done: version 0.9.4.
-- Owner said NO to: removing the Home mode switch, shrinking the note box, changing To Do rows, a WhatsApp button.
-- Small known leftovers (low): Undo moves a shidduch's updatedAt; Single Shidduchim has no Undo after References checked / saved date; Contacts filters apply when the sheet is dismissed; Show menu with two filters.
+- Not yet confirmed by the owner: phone records now show on the PC, and a change goes both ways. If not, ask for screenshots of both devices' "Keep my devices the same" section.
+- Unknown why the PC lost its password key (maybe the owner tapped "Join with a code" on the PC). Watch for it happening again.
+- One sheet sender: suggested keeping the PC as sender and the phone's "Send a copy to my sheet" off.
 
 ### Next
-- PR not made yet (owner says "make the PR").
+- Owner merges PR shiduchim/zugdesk#30 (S9a, 4-char password, delete shidduch).
+- Then check TESTS.md S8a / S9a phone lines on the real data.
+- Still open: S8b, S9b, S9c (only when the owner asks).

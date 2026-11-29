@@ -104,7 +104,7 @@ export async function call(address, key, action, extra = {}) {
   let out;
   try { out = JSON.parse(raw); } catch { throw new SyncError('unreachable', 'not json'); }
   if (!out || typeof out !== 'object') throw new SyncError('unreachable', 'not json');
-  if (!out.ok) throw Object.assign(new SyncError(out.error === 'key' ? 'key' : out.error === 'busy' ? 'busy' : 'script', String(out.error || '')), { version: out.version });
+  if (!out.ok) throw Object.assign(new SyncError(out.error === 'key' ? 'key' : out.error === 'busy' ? 'busy' : out.error === 'moved' ? 'moved' : 'script', String(out.error || '')), { version: out.version, rev: out.rev });
   return out;
 }
 

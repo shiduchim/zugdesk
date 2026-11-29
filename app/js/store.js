@@ -12,7 +12,7 @@ import { makeDemoContacts, makeDemoActivity, makeDemoPeople, makeDemoShidduchim,
 const DB = isShadchan ? SHADCHAN_DB : SINGLE_DB;
 const { idb } = DB;
 export const SCHEMA_VERSION = DB.version;
-export const APP_VERSION = '0.9.9'; // raise the last number with each batch of changes, so Settings shows whether the phone has the update
+export const APP_VERSION = '0.10.1'; // raise the last number with each batch of changes, so Settings shows whether the phone has the update
 export const STAGE = isShadchan ? 'S6' : 8; // last finished stage of this mode (shown in Settings → About)
 
 const listeners = new Set();
@@ -466,9 +466,11 @@ export function validateBackup(json) {
 export const backupRows = (json) => [json.data, json.shadchan && json.shadchan.data].filter(Boolean)
   .reduce((n, d) => n + Object.values(d).reduce((m, a) => m + (Array.isArray(a) ? a.length : 0), 0), 0);
 
-async function loadInto(db, data, mode, noFiles) {
+// `since` (Keep my devices the same, S9a): this device's last sync time. A record changed here after it AND in the
+// incoming copy after it was changed on both devices: the copy that loses is handed back in stats.clashes.
+async function loadInto(db, data, mode, noFiles, since = null) {
   const names = Object.keys(db.stores).filter(n => !(noFiles && n === 'attachments'));
-  const stats = { total: 0, keptHere: 0 };
+  const stats = { total: 0, keptHere: 0, clashes: [], changed: 0 };
   // Merge (phone and computer in step, S7): for a record that is on both sides, the copy changed last wins.
   // Deletes are marks with a newer updatedAt, so a delete on one device carries over too.
   const here = {};
@@ -485,8 +487,12 @@ async function loadInto(db, data, mode, noFiles) {
         if (!r || !r.id) continue;
         if (erased && name === 'meta' && r.id === 'erased') continue; // joined below
         const mine = here[name] && here[name].get(r.id);
-        if (mine && (mine.updatedAt || '') > (r.updatedAt || '')) { stats.keptHere++; continue; }
+        const both = since && mine && name !== 'meta' && (mine.updatedAt || '') !== (r.updatedAt || '')
+          && (mine.updatedAt || '') > since && (r.updatedAt || '') > since;
+        if (mine && (mine.updatedAt || '') > (r.updatedAt || '')) { if (name !== 'meta') stats.keptHere++; if (both) stats.clashes.push({ store: name, lost: r, kept: mine }); continue; }
+        if (both) stats.clashes.push({ store: name, lost: mine, kept: r });
         if (!mine && erased && (erased[name + ':' + r.id] || '') >= (r.updatedAt || '')) continue; // erased here after this copy was made
+        if (name !== 'meta' && (!mine || (mine.updatedAt || '') !== (r.updatedAt || ''))) stats.changed++;
         s[name].put(r); stats.total++;
       }
     }
@@ -501,20 +507,53 @@ async function loadInto(db, data, mode, noFiles) {
 // keeps whichever copy was changed last (so moving the file between phone and computer never loses newer work).
 // A backup made before Shadchan Mode has no Shadchan part: Shadchan Mode records are then left alone.
 // Returns { total: records written, keptHere: records skipped because this device's copy is newer }.
-export async function importAll(json, mode = 'replace') {
+// opts (S9a): skipPrefs: settings stay this device's own; since: see loadInto; from: who asked (passed on in the change).
+// Also returns clashes: [{ db: 'single' | 'shadchan', store, lost, kept }].
+export async function importAll(json, mode = 'replace', { skipPrefs = false, since = null, from = '' } = {}) {
   const err = validateBackup(json);
   if (err) throw new Error(err);
-  const a = await loadInto(SINGLE_DB, json.data, mode, json.noFiles);
-  const b = json.shadchan ? await loadInto(SHADCHAN_DB, json.shadchan.data, mode, json.noFiles) : { total: 0, keptHere: 0 };
+  const a = await loadInto(SINGLE_DB, json.data, mode, json.noFiles, since);
+  const b = json.shadchan ? await loadInto(SHADCHAN_DB, json.shadchan.data, mode, json.noFiles, since) : { total: 0, keptHere: 0, clashes: [], changed: 0 };
   const total = a.total + b.total, keptHere = a.keptHere + b.keptHere;
-  if (json.prefs && typeof json.prefs === 'object') {
+  const clashes = [...a.clashes.map(x => ({ db: 'single', ...x })), ...b.clashes.map(x => ({ db: 'shadchan', ...x }))];
+  if (!skipPrefs && json.prefs && typeof json.prefs === 'object') {
     // The mode is this device's own choice; a backup never switches it.
     for (const [k, v] of Object.entries(json.prefs)) if (k in PREF_DEFAULTS && k !== 'mode') setPref(k, v);
   }
   if (mode === 'replace') turnOffSync(); // the sheet must not be emptied or filled from a replaced device
-  emit({ store: '*', type: 'import', total });
-  return { total, keptHere };
+  const changed = a.changed + b.changed;
+  if (from !== 'devsync' || changed) emit({ store: '*', type: 'import', total, from }); // a sync round that changed nothing redraws nothing
+  return { total, keptHere, clashes, changed };
 }
+
+// ---------- Keep my devices the same (S9a, js/devsync.js) ----------
+// What goes into the locked sync file: the backup without files and without demo records.
+export async function exportForSync() {
+  const json = await exportAll({ files: false });
+  const strip = (d) => { for (const k of Object.keys(d)) if (Array.isArray(d[k]) && k !== 'meta') d[k] = d[k].filter(r => !(r && r.demo)); };
+  strip(json.data); strip(json.shadchan.data);
+  delete json.prefs; // settings stay on each device
+  return json;
+}
+// Records the owner made (not demo, not settings), both modes. Used before the first join.
+export async function ownRecordCount() {
+  let n = 0;
+  for (const db of [SINGLE_DB, SHADCHAN_DB]) for (const name of Object.keys(db.stores)) {
+    if (name === 'meta') continue;
+    n += (await db.idb.getAll(name)).filter(r => r && !r.demo).length;
+  }
+  return n;
+}
+// "Changed on both devices" → Restore: the kept-aside copy becomes the current one (new time, so it wins next sync).
+export async function restoreCopy(dbName, storeName, rec) {
+  const db = dbName === 'shadchan' ? SHADCHAN_DB : SINGLE_DB;
+  if (!db.stores[storeName] || storeName === 'meta') throw new Error('unknown store');
+  const out = { ...rec, updatedAt: now() };
+  await db.idb.put(storeName, out);
+  emit({ store: (db === DB) ? storeName : '*', type: 'restoreCopy', id: out.id });
+  return out;
+}
+export const DEVSYNC_KEY = 'zugdesk.devsync';
 
 // Online copy (S8a, js/sync.js): its address and key live in their OWN localStorage entry, never in prefs or
 // meta (both travel inside backup files). Reset and Import with Replace switch it off.
@@ -523,6 +562,10 @@ export function turnOffSync() {
   try {
     const c = JSON.parse(localStorage.getItem(SYNC_KEY) || 'null');
     if (c && c.on) localStorage.setItem(SYNC_KEY, JSON.stringify({ ...c, on: false, note: 'Switched off by Reset or Import (Replace). Check the sheet, then switch on again.' }));
+  } catch {}
+  try { // Keep my devices the same: off too, and the next switch-on is a fresh join (otherwise the other device's records would flow back)
+    const d = JSON.parse(localStorage.getItem(DEVSYNC_KEY) || 'null');
+    if (d && d.on) localStorage.setItem(DEVSYNC_KEY, JSON.stringify({ ...d, on: false, lastRev: 0, lastAt: null, dirty: true, note: 'Switched off by Reset or Import (Replace). Switch on again to join your other device.' }));
   } catch {}
 }
 

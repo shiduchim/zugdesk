@@ -248,6 +248,20 @@ export async function saveDate(m, d, { when, where, status, feedback, audioIds =
   return rec;
 }
 
+// Delete one shidduch with all its tries, dates and history as ONE deletion (Settings → Recently deleted restores it whole).
+// The person stays. Owner request (Nov 2026), same as Shadchan Mode.
+export function removeShidduch(m) {
+  return store.asOne(async () => {
+    for (const v of m.tries) {
+      for (const e of v.events) { await removeAudio(e.audioIds); await store.stageEvents.remove(e.id); }
+      for (const d of v.dates) { await removeAudio(d.audioIds); await store.dateEvents.remove(d.id); }
+      await store.tries.remove(v.t.id);
+    }
+    await store.offers.save({ ...m.o, personName: personName(m) }); // so Recently deleted can name it
+    await store.offers.remove(m.o.id);
+  });
+}
+
 // Try Again: same couple, same offer record, a new numbered try with a fresh bar.
 export async function tryAgain(m) {
   const last = m.cur.t;

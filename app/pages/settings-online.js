@@ -115,7 +115,7 @@ export async function onlineSection(fold, toggle) {
       h('p', { class: 'note' }, UPDATE_STEPS),
       h('p', { class: 'note' }, 'New key: makes a new secret key. Then copy the script again, paste it in and deploy a new version, or sending stops.'),
       h('button', { class: 'btn', type: 'button', 'data-id': 'settings.online-new-key', onClick: async () => {
-        if (await confirmDialog({ title: 'Make a new key?', text: 'The old key stops working. Afterwards: Copy the script, paste it into Apps Script and deploy a new version.', ok: 'New key', dataId: 'settings.online-new-key-dialog' })) {
+        if (await confirmDialog({ title: 'Make a new key?', text: 'The old key stops working. Afterwards: Copy the script, paste it into Apps Script and deploy a new version. If you keep your devices the same, join them again with a new code.', ok: 'New key', dataId: 'settings.online-new-key-dialog' })) {
           sync.newKey(); toast('New key made. Now copy the script again.', 5000);
         }
       } }, 'New key'),

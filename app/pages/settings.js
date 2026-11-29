@@ -9,6 +9,7 @@ import { MODE, isShadchan, switchMode } from '../js/mode.js';
 import { exportSheet, importBackup } from './backup-sheet.js';
 import { CLAUDE_INSTRUCTIONS, FORMAT_VERSION, copyInstructions } from './claude-import.js';
 import { onlineSection, cleanup as cleanupOnline } from './settings-online.js';
+import { devicesSection, cleanup as cleanupDevices } from './settings-devices.js';
 
 let unsub = null;
 
@@ -39,6 +40,7 @@ export async function render(root) {
     h('span', {}, label, h('small', {}, hint)));
 
   const online = await onlineSection(fold, toggle);
+  const devices = await devicesSection(fold, toggle);
   if (!live()) return;
 
   const fileInput = h('input', { type: 'file', accept: 'application/json,.json', 'data-id': 'settings.import-file', onChange: async (e) => { const f = e.target.files[0]; e.target.value = ''; await importBackup(f); } });
@@ -73,6 +75,7 @@ export async function render(root) {
       } }, 'Ask the browser to keep it') : null),
 
     online,
+    devices,
 
     section('Appearance', 'settings.appearance',
       h('div', { class: 'radio-list', 'data-id': 'settings.theme-choice' },
@@ -158,6 +161,6 @@ export async function render(root) {
   });
 }
 let redrawTimer = 0;
-export function destroy() { unsub && unsub(); unsub = null; gen++; cleanupOnline(); clearTimeout(redrawTimer); }
+export function destroy() { unsub && unsub(); unsub = null; gen++; cleanupOnline(); cleanupDevices(); clearTimeout(redrawTimer); }
 
 function fact(k, v) { return h('div', { class: 'fact' }, h('dt', {}, k), h('dd', {}, v)); }
