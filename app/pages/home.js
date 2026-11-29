@@ -9,6 +9,7 @@ import { offerForPerson, setAnswer, endTry } from './shidduch-data.js';
 import { recordInterest } from './idea-flow.js';
 import { MODE, MODES, isShadchan, switchMode } from '../js/mode.js';
 import * as CI from './claude-import.js';
+import * as DS from '../js/devsync.js';
 import { addMic, savePending, voiceChips } from '../js/voice.js';
 // Shadchan Mode builds Home from blocks (pages/sh-home.js); Single Mode never loads it.
 const SHH = isShadchan ? await import('./sh-home.js') : null;
@@ -19,7 +20,7 @@ const DRAFT_KEY = 'zugdesk.homeDrafts' + (isShadchan ? '.shadchan' : ''); // eac
 const fine = () => window.matchMedia('(hover:hover) and (pointer:fine)').matches;
 const ico = (n) => h('span', { html: icon(n) }).firstChild;
 
-let root = null, unsub = null, timer = 0, gen = 0;
+let root = null, unsub = null, unsubSync = null, timer = 0, gen = 0;
 let D = null, X = null, SH = null;
 // Names for recognising people in a note: built only when a note is being written (not on every Home redraw).
 let IXD = null, IXV = null;
@@ -28,7 +29,7 @@ let U = { expanded: null, fuAll: false, histN: HIST_FIRST, histOpen: new Set(), 
 let drafts = {};
 const els = {};
 
-export function destroy() { if (root) swipeTabs(root, null); root = null; gen++; unsub && unsub(); unsub = null; clearTimeout(timer); N.closeMenu(); PHONE.removeEventListener('change', applySection); }
+export function destroy() { if (root) swipeTabs(root, null); root = null; gen++; unsub && unsub(); unsub = null; unsubSync && unsubSync(); unsubSync = null; clearTimeout(timer); N.closeMenu(); PHONE.removeEventListener('change', applySection); }
 
 export async function render(container, params) {
   swipeTabs(container, { keys: () => PHONE.matches ? ['notes', 'followups', 'history'] : [], current: () => section, go: (k) => showSection(k) });
@@ -50,7 +51,7 @@ export async function render(container, params) {
   root.append(h('div', { class: 'home-wrap' },
     // Owner request, both modes: top row is search · tiny Single / Shadchan switch · gear;
     // the Notes / To Do List / History tabs sit underneath.
-    h('div', { class: 'home-searchline', 'data-id': 'home.searchline' }, els.search, modeToggle(), settingsLink()),
+    h('div', { class: 'home-searchline', 'data-id': 'home.searchline' }, els.search, syncButton(), modeToggle(), settingsLink()),
     h('div', { class: 'home-tabline' }, tabRow()),
     SHH ? null : els.backup, els.results, els.composer, els.grid));
   PHONE.addEventListener('change', applySection);
@@ -649,6 +650,27 @@ function modeToggle() {
       'aria-checked': value === MODE ? 'true' : 'false', 'data-id': 'home.mode-toggle.' + value,
       onClick: () => { if (value !== MODE) switchMode(value); },
     }, label)));
+}
+
+// Home "Sync" (owner request): same size as the mode switch, beside it. Shown only while
+// "Keep my devices the same" is on; one tap runs a round now (same as Settings → Sync now).
+function syncButton() {
+  const btn = h('button', { type: 'button', class: 'home-sync-btn', 'data-id': 'home.sync', 'aria-label': 'Sync my devices now', onClick: async () => {
+    const r = await DS.syncNow();
+    if (r && r.ok) { const got = r.pulled ? r.pulled.total : 0; toast(got ? `In step: ${got} records came in.` : 'In step.', 4000); }
+    else if (r && r.text) toast(r.text, 6000);
+  } }, 'Sync');
+  const paint = () => {
+    const st = DS.status();
+    btn.hidden = !st.on;
+    btn.disabled = !!st.busy;
+    btn.textContent = st.busy ? 'Syncing…' : 'Sync';
+    btn.classList.toggle('warn', !!st.error);
+  };
+  paint();
+  unsubSync && unsubSync();
+  unsubSync = DS.onStatus(paint);
+  return btn;
 }
 
 // The gear. The mode name is no longer written under it: the switch beside it shows the mode (owner request).

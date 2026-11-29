@@ -257,4 +257,9 @@
 .home-mode-toggle{display:inline-flex;flex:none;gap:var(--mode-toggle-gap);padding:var(--mode-toggle-pad);background:var(--surface-2);border:1px solid var(--border);border-radius:var(--radius-pill)}
 .home-mode-opt{min-height:var(--mode-toggle-height);padding:0 var(--mode-toggle-x);border:0;border-radius:var(--radius-pill);background:transparent;color:var(--muted);font:inherit;font-size:var(--mode-toggle-font);font-weight:600;line-height:1;cursor:pointer}
 .home-mode-opt.on{background:var(--accent);color:var(--accent-text)}
+/* Home Sync button: same height, padding and font as the mode switch */
+.home-sync-btn{flex:none;min-height:calc(var(--mode-toggle-height) + 2 * var(--mode-toggle-pad) + 2px);padding:0 var(--mode-toggle-x);background:var(--surface-2);border:1px solid var(--border);border-radius:var(--radius-pill);color:var(--text);font:inherit;font-size:var(--mode-toggle-font);font-weight:600;line-height:1;cursor:pointer}
+.home-sync-btn[hidden]{display:none}
+.home-sync-btn:disabled{color:var(--muted);cursor:default}
+.home-sync-btn.warn{border-color:var(--danger)}
 .ed-head .ed-title{flex:1;min-width:0}
