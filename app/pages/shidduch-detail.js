@@ -5,7 +5,7 @@
 // with inline Add note and expandable previous tries. The quick-choice panel from the list
 // is deliberately NOT repeated here.
 import * as store from '../js/store.js';
-import { h, icon, toast, sheet, bubbles, dock, swipeTabs } from '../js/ui.js';
+import { h, icon, toast, sheet, bubbles, dock, swipeTabs, confirmDialog } from '../js/ui.js';
 import { navigate } from '../js/router.js';
 import * as sh from './shidduch-data.js';
 import { bar, endDialog } from './shidduchim.js';
@@ -63,6 +63,13 @@ async function draw(id, keepScroll = false) {
   if (keepScroll) window.scrollTo(0, y);
 }
 
+async function remove(m) {
+  if (!(await confirmDialog({ title: `Delete Me & ${sh.personName(m)}?`, text: 'Removes this shidduch with its dates and history. The person stays. It waits 30 days in Settings → Recently deleted.', ok: 'Delete', danger: true, dataId: 'shidduch.delete-dialog' }))) return;
+  unsub && unsub(); unsub = null; // the page is leaving: no redraw of a record that is gone
+  await sh.removeShidduch(m);
+  toast('Deleted. It waits 30 days in Settings → Recently deleted', 5000); navigate('/shidduchim');
+}
+
 function go(k) { navigate(`/shidduchim/${encodeURIComponent(M.o.id)}${k === 'overview' ? '' : '/' + k}`); }
 
 // ---------- Overview ----------
@@ -96,7 +103,9 @@ function overview(m) {
       st !== 'ended' ? null : h('button', { type: 'button', class: 'linkish', 'data-id': 'shidduch.add-note', onClick: () => { U.noteOpen = true; go('history'); } }, 'Add note')),
     recent.length ? h('div', { class: 'sh-timeline', 'data-id': 'shidduch.recent' }, recent.map(logView)) : h('div', { class: 'note sh-emptyhistory' }, 'Nothing recorded yet.'),
     h('a', { class: 'linkish sh-notelink', href: `#/shidduchim/${encodeURIComponent(m.o.id)}/history`, 'data-id': 'shidduch.all-history' }, 'See all history'),
-    st !== 'ended' ? h('div', { class: 'sh-foot' }, h('button', { type: 'button', class: 'linkish danger-text', 'data-id': 'shidduch.end', onClick: () => endDialog(m) }, 'End shidduch')) : null,
+    h('div', { class: 'sh-foot' },
+      st !== 'ended' ? h('button', { type: 'button', class: 'linkish danger-text', 'data-id': 'shidduch.end', onClick: () => endDialog(m) }, 'End shidduch') : null,
+      h('button', { type: 'button', class: 'linkish danger-text', 'data-id': 'shidduch.delete', onClick: () => remove(m) }, 'Delete this shidduch')),
   ];
 }
 
