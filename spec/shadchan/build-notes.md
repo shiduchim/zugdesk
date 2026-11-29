@@ -180,7 +180,7 @@ device's files) and is locked with a password by default (section 10).
 - Known limits: something erased for good (Delete forever, 30-day clean-up, Undo of a new record) can come back from an older file of the other device,
   as a deleted item. Settings (prefs) still come from the file. A later online way only has to move the same file and call Merge.
 
-## 12. Plan for S8: online copy in Google Sheets (S8a built 28 Nov 2026, S8b not built; owner decided Nov 2026; plan reviewed 28 Nov 2026)
+## 12. Plan for S8: online copy in Google Sheets (S8a built 28 Nov 2026, S8b built 29 Nov 2026 in a small form; owner decided Nov 2026; plan reviewed 28 Nov 2026)
 
 Two stages. "Read CLAUDE.md. Build S8 from build-notes section 12." builds **S8a only**. S8b starts with
 "Read CLAUDE.md. Build S8b from build-notes section 12." Use Opus; ask the owner before a Fable review at the end.
@@ -326,6 +326,21 @@ Two stages. "Read CLAUDE.md. Build S8 from build-notes section 12." builds **S8a
 6. **Tests:** fake web app with two updates → Home line → Add / Skip / Undo; the same update offered twice is added once; a `[Change]` to a field the phone
    also changed elsewhere keeps both; a not-allowed field; a formula cell. Then the owner's real round: WhatsApp export → Claude → Sync → Home.
 
+### What S8b added (built 29 Nov 2026, small form after a Fable UX review; owner chose it)
+
+- Script **v3** (one update for S8b and S9b): action `inbox({ device, taken })` reads the Drive folder "ZugDesk inbox" (plain text, JSON or a
+  Google Doc; at most 20 files, 200,000 characters each). A file is **claimed by the first device that asks** (script property `inboxClaims`), so
+  it never shows on two devices. `taken` = files that device has kept: renamed "Taken <time> · …" and moved to "ZugDesk inbox/Done".
+  The For Claude tab and "ZugDesk for Claude" header now say how to send an update. Google Docs need `DocumentApp` (one new permission).
+- `js/inbox.js`: own localStorage `zugdesk.inbox.single` (`items`, `taken`, last 500 `seen` ids, `scriptOld`). `check()` after every good sheet
+  sync and after every good device round (`sync.afterDeviceRound`); an old script → `scriptOld`, shown in Settings. Single Mode only.
+- Home (Single Mode): `home.claude-inbox` "Claude sent N updates" → `openImport(combined, { inbox })`: all waiting files as ONE block
+  (a file without a block becomes a [Note]); title "From Claude", button "Add all (N)", "Throw these away" (`bulk.discard`). Nothing changes before Add all;
+  the usual Undo works. Unreadable files are dropped with a toast.
+- `FORMAT_VERSION` 4: rule 13 tells Claude to make a NEW text file in "ZugDesk inbox" when asked "send it to ZugDesk", never to edit other files.
+- **Held (owner, 29 Nov 2026):** "Add at once" switch, and `[Change]` (changing a saved field): only after the inbox works on the real phone.
+- **Not checked by the owner first:** the 5-minute check (Claude makes a Drive file from the phone). The owner chose to build without it.
+
 ### What S8a added (built 28 Nov 2026)
 
 - Files: `js/sync-sheets.js` (column lists `COLUMNS`, `toRow`, `call`, `chunks`), `js/sync.js` (settings, `syncNow`, `start`; `SCRIPT_VERSION = 1`),
@@ -343,7 +358,7 @@ Two stages. "Read CLAUDE.md. Build S8 from build-notes section 12." builds **S8a
 (would need a full exact copy of each record in the sheet and a three-way compare: do not build it as "newest wins"); a locked online copy
 (Supabase or own mailbox) if privacy is needed.
 
-## 13. Plan for S9: phone and computer in step automatically (S9a built 29 Nov 2026; S9b, S9c not built; owner asked 28 Nov 2026; Fable review)
+## 13. Plan for S9: phone and computer in step automatically (S9a built 29 Nov 2026; S9b built 29 Nov 2026; S9c not built; owner asked 28 Nov 2026; Fable review)
 
 "Read CLAUDE.md. Build S9a from build-notes section 13." builds **S9a only**. Use Opus.
 Owner's setup state (28 Nov 2026): sheet "zugdesk eliyahu" made, S8a script deployed from the **PC** (PC key), Test connection OK,
@@ -377,6 +392,20 @@ Google sign-in / Drive appDataFolder (Cloud project, hourly tokens), WebRTC (bot
 ### S9b
 Erase-forever carry-over fix (`loadInto` checks `erased` only when the record is missing here: when the erased mark is newer than the local copy,
 move it to Recently deleted); dated copies in Drive (about 14 daily) with "go back to yesterday"; Shadchan Mode status text.
+
+### What S9b added (built 29 Nov 2026)
+
+- Erase fix in `store.loadInto` (Merge): a record still here, not deleted, whose `erased` mark is newer than its `updatedAt` and that the
+  incoming file did not overwrite → put in Recently deleted (`deletedAt`, batch `del_erased_<time>`), **its `updatedAt` kept**, so the other device
+  never takes it back. Restore gives it a new time (then it wins, as with any restore).
+- Daily copies (script v3, in `syncPut`): the first save each day also writes "ZugDesk copy <yyyy-MM-dd>.json" into "ZugDesk/Daily copies";
+  older than 14 days → bin. A copy failing never stops a sync. Opened with Import backup + sync password (same shape as a locked backup).
+  **Left out (owner):** a "go back to yesterday" button (the other device would merge today's records straight back).
+- One section in Settings: `pages/settings-online.js` "Online (my Google)" puts together the S9a parts (`settings-devices.js` now exports
+  `devicesParts`), the sheet copy as a tick-box `settings.online-claude-copy`, one status line, one `settings.online-sync`, Connection details,
+  Daily copies help, and Claude's updates line. Main switch `settings.online-switch` = device sync. Shadchan Mode status text: `settings.online-shadchan`.
+- One sheet sender rule dropped: with device sync on, `sync.js` asks no "another device" question, and the sheet is sent only right after a good
+  device round (`afterDeviceRound`; its own triggers sleep), so a device never sends before it took the other device's changes.
 
 ### S9c (optional)
 Attachments and voice notes: one locked Drive file per attachment, uploaded once.

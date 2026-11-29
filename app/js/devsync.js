@@ -114,7 +114,7 @@ export const MESSAGES = {
   timeout: 'Google took too long to answer. Try again in a minute.',
   key: 'The key does not match. On the device that works: Add another device, and join again here with the new code.',
   busy: 'Your sheet is busy. It will try again later.',
-  old: 'The script in your sheet is old. Settings → Online copy → Copy the script, paste it in and deploy a new version (steps there).',
+  old: 'The script in your sheet is old. Settings → Online (my Google) → Connection → Copy the script, paste it in and deploy a new version (steps there).',
   script: 'The script in your sheet reported a problem.',
   offline: 'No internet right now. It will catch up when this device is online.',
   noAddress: 'Not connected yet. Set up the online copy, or join with a code from your other device.',
@@ -238,8 +238,9 @@ async function roundOnce() {
 }
 
 // One round at a time; a request while one runs waits and runs once after.
+// opts.noAfter: the caller sends the sheet and asks for Claude's updates itself (Settings → Sync now).
 let running = null, again = false;
-export function syncNow() {
+export function syncNow(opts = {}) {
   if (running) { again = true; return running; }
   running = (async () => {
     busy = true; tell();
@@ -247,7 +248,10 @@ export function syncNow() {
     try { r = await roundOnce(); }
     catch (e) { r = { ok: false, text: errorText(e), code: e && e.code }; }
     busy = false;
-    if (r.ok) setConfig({ error: '', note: '', needPassword: false });
+    if (r.ok) {
+      setConfig({ error: '', note: '', needPassword: false });
+      if (!opts.noAfter) import('./sync.js').then(m => m.afterDeviceRound(r)).catch(e => console.error(e));
+    }
     else if (r.code === 'password') setConfig({ error: r.text, needPassword: true });
     else if (r.text) setConfig({ error: r.text });
     else tell();

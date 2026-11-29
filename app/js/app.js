@@ -120,7 +120,7 @@ async function boot() {
   });
   wireShell(); renderNav(); watchDates();
 
-  // Online copy (S8a): sends changes to the owner's Google Sheet when it is switched on (Settings → Online copy).
+  // Online copy (S8a): sends changes to the owner's Google Sheet when it is switched on (Settings → Online (my Google)).
   import('./devsync.js').then(m => m.start({ notify: (t) => toast(t, 4000) })).catch(e => console.error(e)); // S9a, both modes
   if (!isShadchan) import('./sync.js').then(m => m.start({ notify: (t) => toast(t, 4000) })).catch(e => console.error(e));
 

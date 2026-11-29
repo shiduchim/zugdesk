@@ -20,7 +20,7 @@ const DRAFT_KEY = 'zugdesk.homeDrafts' + (isShadchan ? '.shadchan' : ''); // eac
 const fine = () => window.matchMedia('(hover:hover) and (pointer:fine)').matches;
 const ico = (n) => h('span', { html: icon(n) }).firstChild;
 
-let root = null, unsub = null, unsubSync = null, timer = 0, gen = 0;
+let root = null, unsub = null, unsubSync = null, unsubInbox = null, timer = 0, gen = 0;
 let D = null, X = null, SH = null;
 // Names for recognising people in a note: built only when a note is being written (not on every Home redraw).
 let IXD = null, IXV = null;
@@ -29,7 +29,7 @@ let U = { expanded: null, fuAll: false, histN: HIST_FIRST, histOpen: new Set(), 
 let drafts = {};
 const els = {};
 
-export function destroy() { if (root) swipeTabs(root, null); root = null; gen++; unsub && unsub(); unsub = null; unsubSync && unsubSync(); unsubSync = null; clearTimeout(timer); N.closeMenu(); PHONE.removeEventListener('change', applySection); }
+export function destroy() { if (root) swipeTabs(root, null); root = null; gen++; unsub && unsub(); unsub = null; unsubSync && unsubSync(); unsubSync = null; unsubInbox && unsubInbox(); unsubInbox = null; clearTimeout(timer); N.closeMenu(); PHONE.removeEventListener('change', applySection); }
 
 export async function render(container, params) {
   swipeTabs(container, { keys: () => PHONE.matches ? ['notes', 'followups', 'history'] : [], current: () => section, go: (k) => showSection(k) });
@@ -44,6 +44,7 @@ export async function render(container, params) {
   els.results = h('section', { class: 'home-results hidden', 'data-id': 'home.search-results', 'aria-live': 'polite' });
   els.composer = h('div', { class: 'home-composer-slot' });
   els.backup = h('div', { class: 'shh-backup-slot' }); // Single Mode backup reminder (Shadchan Mode draws its own)
+  els.inbox = h('div', { class: 'home-inbox-slot' }); // Single Mode: Claude's updates from Drive (S8b)
   els.notes = h('section', { class: 'home-notes', 'data-id': 'home.notes' });
   els.fus = h('section', { class: 'home-panel home-followups', 'data-id': 'home.followups' });
   els.hist = h('section', { class: 'home-panel home-history', 'data-id': 'home.history' });
@@ -53,7 +54,8 @@ export async function render(container, params) {
     // the Notes / To Do List / History tabs sit underneath.
     h('div', { class: 'home-searchline', 'data-id': 'home.searchline' }, els.search, syncButton(), modeToggle(), settingsLink()),
     h('div', { class: 'home-tabline' }, tabRow()),
-    SHH ? null : els.backup, els.results, els.composer, els.grid));
+    SHH ? null : els.inbox, SHH ? null : els.backup, els.results, els.composer, els.grid));
+  if (!SHH) drawInbox();
   PHONE.addEventListener('change', applySection);
   unsub = store.subscribe((ch) => {
     if (ch.store === 'prefs' && ch.key !== 'homeSuggestions' && !(ch.type === 'backup' || (SHH && ch.key === 'shHomeBlocks'))) return;
@@ -72,6 +74,32 @@ function drawBackup() {
   els.backup.replaceChildren(h('div', { class: 'shh-backup', 'data-id': 'home.backup-reminder' },
     h('span', {}, days === null ? 'No backup has been made on this device yet.' : `Last backup was ${days} days ago.`),
     h('button', { type: 'button', class: 'linkish', 'data-id': 'home.backup-now', onClick: () => import('./backup-sheet.js').then(m => m.exportSheet()) }, 'Back up now')));
+}
+
+// S8b: "Claude sent 2 updates" → the usual preview with Add all. Nothing changes before that tap.
+async function drawInbox() {
+  const IB = await import('../js/inbox.js');
+  const paint = () => {
+    if (!root || !els.inbox) return;
+    const bad = IB.dropUnreadable();
+    if (bad) toast(`${bad} file${bad === 1 ? '' : 's'} in “ZugDesk inbox” could not be read (not a text file).`, 6000);
+    const items = IB.pending();
+    if (!items.length) { els.inbox.replaceChildren(); return; }
+    els.inbox.replaceChildren(h('div', { class: 'home-inbox', 'data-id': 'home.claude-inbox' },
+      h('span', {}, `Claude sent ${items.length} update${items.length === 1 ? '' : 's'}.`),
+      h('button', { type: 'button', class: 'linkish', 'data-id': 'home.claude-inbox-open', onClick: () => openInbox(IB) }, 'Check and add')));
+  };
+  unsubInbox && unsubInbox();
+  unsubInbox = IB.onChange(paint);
+  paint();
+}
+async function openInbox(IB) {
+  const items = IB.pending();
+  if (!items.length) return;
+  const ids = items.map(x => x.id);
+  const r = await CI.openImport(IB.combined(items, CI.FORMAT_VERSION), { inbox: { count: items.length } });
+  if (r === 'discard') { IB.finish(ids); toast('Thrown away. Nothing was added.'); }
+  else if (r === true) IB.finish(ids);
 }
 
 async function reload(first = false) {

@@ -263,3 +263,7 @@
 .home-sync-btn:disabled{color:var(--muted);cursor:default}
 .home-sync-btn.warn{border-color:var(--danger)}
 .ed-head .ed-title{flex:1;min-width:0}
+
+/* S8b: "Claude sent 2 updates" line (Single Mode) */
+.home-inbox-slot:empty{display:none}
+.home-inbox{display:flex;flex-wrap:wrap;align-items:center;gap:4px 10px;padding:8px 12px;border-radius:var(--radius);background:var(--inbox-bg);color:var(--text);font-size:var(--font-sm)}

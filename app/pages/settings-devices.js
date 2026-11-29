@@ -1,11 +1,11 @@
-// Settings → "Keep my devices the same" (S9a). Both modes (the locked file holds both).
-// Uses the same script and connection as the online copy (S8a); the other device joins with a code.
+// The "Keep my devices the same" parts (S9a) of Settings → "Online (my Google)" (pages/settings-online.js).
+// Both modes (the locked file holds both). Uses the same script and connection as the online copy (S8a);
+// the other device joins with a code.
 import * as store from '../js/store.js';
 import { h, toast, confirmDialog, sheet } from '../js/ui.js';
 import { exportSheet } from './backup-sheet.js';
 
 let stopStatus = null;
-let keepOpen = null;
 export function cleanup() { stopStatus && stopStatus(); stopStatus = null; }
 
 const KIND = { people: 'Suggested person', contacts: 'Contact', offers: 'Shidduch', tries: 'Try', dateEvents: 'Date', stageEvents: 'History line',
@@ -19,13 +19,7 @@ function clashName(c) {
 }
 const when = (iso) => iso ? `${store.formatDate(iso)}, ${new Date(iso).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}` : '';
 
-const STEPS = [
-  'On the device that is already connected to your sheet (Settings → Online copy says Connected): if the app says the script is old, update it first (Online copy → “Update the script”).',
-  'There: switch on “Keep my devices the same” and choose a sync password. Write it down: it cannot be recovered.',
-  'There: tap “Add another device” → Copy the code. Send it to yourself (for example WhatsApp to yourself or an email) and open it on the other device.',
-  'On the other device: Settings → Keep my devices the same → “Join with a code” → paste the code → type the same sync password.',
-  'If that device has records of its own, it offers a backup file first. Then both devices hold everything. After that it runs by itself.',
-];
+
 
 // Password sheet. `existing` = a file is there already, so one field (it must open the file); otherwise twice.
 function askPassword(existing, { title, run }) {
@@ -53,14 +47,13 @@ function askPassword(existing, { title, run }) {
   } }] });
 }
 
-export async function devicesSection(fold, toggle) {
+// Returns the pieces the Online section puts together. `onRound(r)` reports a round the parts started themselves.
+export async function devicesParts(toggle, { onRound } = {}) {
   const ds = await import('../js/devsync.js');
   const c = ds.getConfig();
-  const statusLine = h('p', { class: 'note', 'data-id': 'settings.devices-status', role: 'status' });
-  const errorLine = h('p', { class: 'note online-error', 'data-id': 'settings.devices-error' });
   const pwBtn = h('button', { class: 'btn', type: 'button', 'data-id': 'settings.devices-password-btn', onClick: () => typePassword() }, 'Type the sync password');
   const clashBox = h('div', { class: 'devices-clashes', 'data-id': 'settings.devices-clashes' });
-  const sw = toggle('settings.devices-switch', 'Keep my devices the same', 'Off by default. Phone and computer send each other their changes, locked with your sync password.', c.on, (v) => v ? turnOn() : turnOff());
+  const sw = toggle('settings.online-switch', 'Online with my Google', 'Off by default. Phone and computer keep the same records by themselves, locked with your sync password.', c.on, (v) => v ? turnOn() : turnOff());
   const swBox = sw.querySelector('input');
 
   async function typePassword() {
@@ -68,13 +61,13 @@ export async function devicesSection(fold, toggle) {
     if (!info.ok) { toast(info.text, 5000); return false; }
     const r = await askPassword(info.rev > 0, { title: 'Sync password', run: (p) => ds.setPassword(p) });
     if (r !== 'ok') return false;
-    if (ds.getConfig().on) runNow();
+    if (ds.getConfig().on) onRound && onRound(await ds.syncNow(), false);
     return true;
   }
 
   async function turnOn() {
     swBox.checked = false;
-    if (!ds.connected()) { toast(ds.MESSAGES.noAddress, 5000); return; }
+    if (!ds.connected()) { toast('First connect your sheet: open “How to set it up (once)” below.', 6000); return; }
     const info = await ds.remoteInfo();
     if (!info.ok) { toast(info.text, 5000); return; }
     if (!(await ds.hasPassword()) || ds.getConfig().needPassword) {
@@ -97,22 +90,11 @@ export async function devicesSection(fold, toggle) {
       }
     }
     swBox.checked = true;
-    const r = await ds.switchOn();
-    report(r, true);
+    onRound && onRound(await ds.switchOn(), true);
   }
   async function turnOff() {
     ds.switchOff();
-    toast('Devices no longer kept the same. Records stay on this device.');
-  }
-  function report(r, first) {
-    if (r.ok) {
-      const got = r.pulled ? r.pulled.total : 0;
-      toast(first ? (got ? `Joined: ${got} records came in from your other device.` : 'On. Your records are in your Drive, locked.') : got ? `In step: ${got} records came in.` : 'In step.', 5000);
-    } else if (r.text) toast(r.text, 6000);
-  }
-  async function runNow() {
-    if (!ds.getConfig().on) { toast('Switch on “Keep my devices the same” first'); return; }
-    report(await ds.syncNow(), false);
+    toast('Off. Records stay on this device.');
   }
 
   async function paintClashes() {
@@ -134,12 +116,6 @@ export async function devicesSection(fold, toggle) {
 
   function paint(s) {
     swBox.checked = !!s.on;
-    statusLine.textContent = s.busy ? 'Getting in step…'
-      : !s.on ? 'Off. This device keeps its records to itself.'
-      : s.lastAt ? `On. Last in step ${when(s.lastAt)}.`
-      : 'On. Not in step yet.';
-    errorLine.textContent = s.note || s.error || '';
-    errorLine.hidden = !(s.note || s.error);
     pwBtn.style.display = s.on && s.needPassword ? '' : 'none'; // .btn's display beats the hidden attribute
     if (!s.busy) paintClashes();
   }
@@ -147,32 +123,22 @@ export async function devicesSection(fold, toggle) {
   stopStatus = ds.onStatus(paint);
   paint(ds.status());
 
-  const node = fold('Keep my devices the same', 'settings.devices',
-    h('p', { class: 'note' }, 'Your phone and your computer show the same records, by themselves: after a change, when the app opens and every few minutes while it is open. It uses the script in your Google Sheet (Online copy) to keep one locked file in your Drive, folder “ZugDesk”.'),
-    h('p', { class: 'note', 'data-id': 'settings.devices-privacy' }, 'The file is locked with your sync password before it leaves the device: Google and the script see only scrambled data. Not included: settings (each device keeps its own), the demo and attached files or voice notes (later).'),
-    sw,
-    h('div', { class: 'btn-row' },
-      h('button', { class: 'btn', type: 'button', 'data-id': 'settings.devices-sync', onClick: runNow }, 'Sync now'),
-      h('button', { class: 'btn', type: 'button', 'data-id': 'settings.devices-add', onClick: addDevice }, 'Add another device'),
-      h('button', { class: 'btn', type: 'button', 'data-id': 'settings.devices-join', onClick: join }, 'Join with a code')),
-    statusLine, errorLine, pwBtn, clashBox,
-    h('details', { class: 'claude-text', 'data-id': 'settings.devices-steps', open: !c.on || null },
-      h('summary', {}, 'How to set it up (once)'),
-      h('ol', { class: 'online-steps' }, STEPS.map(s => h('li', {}, s)))),
-    h('details', { class: 'claude-text', 'data-id': 'settings.devices-more' },
-      h('summary', {}, 'Forgot the password · forget it here'),
-      h('p', { class: 'note' }, 'Forgot the sync password: choose a new one here. The file starts again from this device’s records; on your other devices, type the new password when they ask (what they changed meanwhile is kept and sent).'),
-      h('button', { class: 'btn', type: 'button', 'data-id': 'settings.devices-start-over', onClick: startOver }, 'Choose a new password'),
-      h('p', { class: 'note' }, 'Forget the password on this device: it stops syncing until the password is typed again.'),
-      h('button', { class: 'btn', type: 'button', 'data-id': 'settings.devices-forget', onClick: async () => { await ds.forgetPassword(); toast('Password forgotten on this device'); } }, 'Forget the password here')));
+  const addBtn = h('button', { class: 'btn', type: 'button', 'data-id': 'settings.devices-add', onClick: addDevice }, 'Add another device');
+  const joinBtn = h('button', { class: 'btn', type: 'button', 'data-id': 'settings.devices-join', onClick: join }, 'Join with a code');
+  const more = h('details', { class: 'claude-text', 'data-id': 'settings.devices-more' },
+    h('summary', {}, 'Forgot the password · forget it here'),
+    h('p', { class: 'note' }, 'Forgot the sync password: choose a new one here. The file starts again from this device’s records; on your other devices, type the new password when they ask (what they changed meanwhile is kept and sent).'),
+    h('button', { class: 'btn', type: 'button', 'data-id': 'settings.devices-start-over', onClick: startOver }, 'Choose a new password'),
+    h('p', { class: 'note' }, 'Forget the password on this device: it stops syncing until the password is typed again.'),
+    h('button', { class: 'btn', type: 'button', 'data-id': 'settings.devices-forget', onClick: async () => { await ds.forgetPassword(); toast('Password forgotten on this device'); } }, 'Forget the password here'));
 
   async function addDevice() {
     const code = ds.connectionCode();
     if (!code) { toast(ds.MESSAGES.noAddress, 5000); return; }
-    if (!ds.getConfig().on) { toast('Switch on “Keep my devices the same” here first, then add the other device.', 5000); return; }
+    if (!ds.getConfig().on) { toast('Switch on “Online with my Google” here first, then add the other device.', 5000); return; }
     const box = h('textarea', { class: 'input devices-code', readonly: true, rows: 4, dir: 'ltr', 'data-id': 'settings.devices-code' }, code);
     await sheet({ title: 'Add another device', dataId: 'settings.devices-add-sheet', body: [
-      h('p', { class: 'note' }, 'Copy this code and open it on the other device: Settings → Keep my devices the same → Join with a code. It will also ask for your sync password.'),
+      h('p', { class: 'note' }, 'Copy this code and open it on the other device: Settings → Online (my Google) → Join with a code. It will also ask for your sync password.'),
       box,
       h('p', { class: 'note', 'data-id': 'settings.devices-code-warn' }, 'Keep the code to yourself, like a key. On its own it cannot open your records (that needs the sync password), but it lets a device use your sheet.')],
       actions: [{ id: 'copy', label: 'Copy the code', primary: true, run: async () => {
@@ -211,7 +177,5 @@ export async function devicesSection(fold, toggle) {
     if (r === 'ok') toast('New password set. Type it on your other devices when they ask.', 5000);
   }
 
-  if (keepOpen ?? c.on) node.open = true;
-  node.addEventListener('toggle', () => { keepOpen = node.open; });
-  return node;
+  return { ds, sw, pwBtn, clashBox, addBtn, joinBtn, more };
 }

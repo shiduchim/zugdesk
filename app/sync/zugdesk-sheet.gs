@@ -10,13 +10,25 @@
 // Version 2 adds "Keep my devices the same": each device keeps ONE locked file
 // "ZugDesk sync (locked)" in the same Drive folder. It is locked on the device with your sync
 // password before it is sent; this script cannot open it and never sees the password.
+//
+// Version 3 adds: (1) Claude's updates. Claude (claude.ai, Google Drive connector) puts a small text
+// file into the Drive folder "ZugDesk inbox". The app picks it up on Sync, shows it to you, and only
+// adds it when you tap Add all. Picked-up files move to "ZugDesk inbox/Done".
+// (2) Daily copies: once a day the locked file is also kept as "ZugDesk copy <date>.json" in the folder
+// "ZugDesk/Daily copies" (the last 14 days). Open one with Import backup and your sync password.
 
-const VERSION = 2;
+const VERSION = 3;
 const KEY = 'PASTE_KEY_HERE';
 const FOR_CLAUDE_TAB = 'For Claude';
 const DRIVE_FOLDER = 'ZugDesk';
 const DRIVE_FILE = 'ZugDesk for Claude';
 const SYNC_FILE = 'ZugDesk sync (locked)';
+const INBOX_FOLDER = 'ZugDesk inbox';
+const DONE_FOLDER = 'Done';
+const DAILY_FOLDER = 'Daily copies';
+const KEEP_DAYS = 14;
+const INBOX_MAX_FILES = 20;
+const INBOX_MAX_CHARS = 200000;
 
 const TAB_HELP = {
   people: 'Suggested people (ideas). contactIds = the shadchanim / contacts linked to them.',
@@ -47,6 +59,7 @@ function doPost(e) {
       if (body.action === 'syncHead') return answer(syncHead());
       if (body.action === 'syncGet') return answer(syncGet());
       if (body.action === 'syncPut') return answer(syncPut(body));
+      if (body.action === 'inbox') return answer(inbox(body));
       return answer({ ok: false, error: 'unknown action', version: VERSION });
     } finally { lock.releaseLock(); }
   } catch (err) {
@@ -139,7 +152,7 @@ function forClaudeTab() {
   const lines = [
     ['ZugDesk online copy'],
     ['The other tabs are a COPY of the ZugDesk app on my phone. Changes typed here are not picked up and can be overwritten at the next Sync.'],
-    ['Until the app can take updates from here: answer with a ZUGDESK block as in my instructions, and I paste it into the app.'],
+    ['To send me an update: make a NEW plain text file in my Drive folder "ZugDesk inbox" whose whole text is one ZUGDESK block (my instructions). Never change these tabs or other files.'],
     ['Each row is one record; id is its id; updatedAt is the time the app last changed it. Lists are joined with ", ".'],
     [''],
   ].concat(Object.keys(TAB_HELP).map(k => [k + ': ' + TAB_HELP[k]]));
@@ -150,7 +163,7 @@ function forClaudeTab() {
 function publish(body) {
   const parts = [
     'ZugDesk for Claude (read only). A copy of the ZugDesk app, made ' + new Date().toISOString() + '.',
-    'Changes made here are not picked up. Answer with a ZUGDESK block as in my instructions.',
+    'Changes made here are not picked up. To send an update: make a NEW plain text file in Drive folder "ZugDesk inbox" whose whole text is one ZUGDESK block (as in my instructions).',
     '',
   ];
   for (const name of body.tabs || Object.keys(TAB_HELP)) {
@@ -205,6 +218,15 @@ function syncGet() {
   return { ok: true, version: VERSION, rev: f ? i.rev : 0, blob: f ? f.getBlob().getDataAsString('UTF-8') : '', serverTime: new Date().toISOString() };
 }
 
+function mainFolder() {
+  const folders = DriveApp.getFoldersByName(DRIVE_FOLDER);
+  return folders.hasNext() ? folders.next() : DriveApp.createFolder(DRIVE_FOLDER);
+}
+function childFolder(parent, name) {
+  const it = parent.getFoldersByName(name);
+  return it.hasNext() ? it.next() : parent.createFolder(name);
+}
+
 function syncPut(body) {
   const i = syncInfo();
   if (Number(body.baseRev || 0) !== i.rev) return { ok: false, error: 'moved', version: VERSION, rev: i.rev };
@@ -212,13 +234,74 @@ function syncPut(body) {
   if (!text || text.charAt(0) !== '{') return { ok: false, error: 'empty file', version: VERSION };
   let f = syncFile();
   if (f) f.setContent(text);
-  else {
-    const folders = DriveApp.getFoldersByName(DRIVE_FOLDER);
-    const folder = folders.hasNext() ? folders.next() : DriveApp.createFolder(DRIVE_FOLDER);
-    f = folder.createFile(SYNC_FILE, text, MimeType.PLAIN_TEXT);
-  }
+  else f = mainFolder().createFile(SYNC_FILE, text, MimeType.PLAIN_TEXT);
   const p = PropertiesService.getScriptProperties();
   const rev = i.rev + 1, at = new Date().toISOString();
   p.setProperties({ syncFileId: f.getId(), syncRev: String(rev), syncSchema: String(body.schema || ''), syncDevice: String(body.device || ''), syncAt: at });
+  try { dailyCopy(text); } catch (err) { /* a daily copy never stops a sync */ }
   return { ok: true, version: VERSION, rev: rev, serverTime: at };
+}
+
+// ---------- Daily copies (version 3) ----------
+// The first save of each day also keeps the locked file as "ZugDesk copy <date>.json"; older than 14 days goes to the bin.
+function dailyCopy(text) {
+  const tz = Session.getScriptTimeZone() || 'Etc/UTC';
+  const today = Utilities.formatDate(new Date(), tz, 'yyyy-MM-dd');
+  const folder = childFolder(mainFolder(), DAILY_FOLDER);
+  const name = 'ZugDesk copy ' + today + '.json';
+  if (!folder.getFilesByName(name).hasNext()) folder.createFile(name, text, 'application/json');
+  const cut = Utilities.formatDate(new Date(Date.now() - KEEP_DAYS * 86400000), tz, 'yyyy-MM-dd');
+  const files = folder.getFiles();
+  while (files.hasNext()) {
+    const file = files.next();
+    const m = /^ZugDesk copy (\d{4}-\d{2}-\d{2})\.json$/.exec(file.getName());
+    if (m && m[1] < cut) file.setTrashed(true);
+  }
+}
+
+// ---------- Claude's updates (version 3) ----------
+// The folder "ZugDesk inbox" (next to "ZugDesk" at the top of My Drive). A new file there is claimed by the first
+// device that asks, so the same update never shows on two devices. `taken` = files that device has safely kept:
+// they move to "Done". Returns the files claimed by this device that it has not confirmed yet.
+function inboxFolder() {
+  const it = DriveApp.getFoldersByName(INBOX_FOLDER);
+  return it.hasNext() ? it.next() : DriveApp.createFolder(INBOX_FOLDER);
+}
+function fileText(file) {
+  const type = file.getMimeType();
+  if (type === MimeType.GOOGLE_DOCS) return DocumentApp.openById(file.getId()).getBody().getText();
+  if (/^text\/|json$/.test(type)) return file.getBlob().getDataAsString('UTF-8');
+  return null;
+}
+function inbox(body) {
+  const device = String(body.device || '');
+  if (!device) return { ok: false, error: 'no device', version: VERSION };
+  const props = PropertiesService.getScriptProperties();
+  const claims = JSON.parse(props.getProperty('inboxClaims') || '{}'); // file id → device
+  const folder = inboxFolder();
+  const done = childFolder(folder, DONE_FOLDER);
+  const taken = {}; for (const id of body.taken || []) taken[id] = true;
+  const files = [], moved = [];
+  const it = folder.getFiles();
+  while (it.hasNext()) {
+    const file = it.next();
+    const id = file.getId();
+    if (file.isTrashed()) continue;
+    if (claims[id] && claims[id] !== device) continue; // another device has it
+    if (taken[id]) {
+      file.setName('Taken ' + Utilities.formatDate(new Date(), Session.getScriptTimeZone() || 'Etc/UTC', 'yyyy-MM-dd HH:mm') + ' · ' + file.getName());
+      file.moveTo(done);
+      delete claims[id]; moved.push(id);
+      continue;
+    }
+    if (files.length >= INBOX_MAX_FILES) continue;
+    let text = null;
+    try { text = fileText(file); } catch (err) { text = null; }
+    claims[id] = device;
+    files.push({ id: id, name: file.getName(), at: file.getDateCreated().toISOString(),
+      text: text == null ? '' : String(text).slice(0, INBOX_MAX_CHARS), unreadable: text == null });
+  }
+  for (const id of Object.keys(claims)) if (taken[id] && moved.indexOf(id) < 0) delete claims[id]; // already gone
+  props.setProperty('inboxClaims', JSON.stringify(claims));
+  return { ok: true, version: VERSION, files: files, moved: moved };
 }

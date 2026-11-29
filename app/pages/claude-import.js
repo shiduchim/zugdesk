@@ -4,7 +4,7 @@
 // This module finds that block in any pasted text, shows a preview (edit, include, duplicates),
 // saves everything in one go and offers Undo. Nothing is guessed: unknown lines go to About / Note.
 import * as store from '../js/store.js';
-import { h, toast, sheet } from '../js/ui.js';
+import { h, toast, sheet, confirmDialog } from '../js/ui.js';
 import { isShadchan } from '../js/mode.js';
 import { seekingKind, findPersonDup, fillEmpty } from './people-data.js';
 import { findContactDuplicate } from './contacts-data.js';
@@ -12,7 +12,7 @@ import { createNote } from './notes-data.js';
 import * as sh from './shidduch-data.js';
 import * as sd from './sh-shidduch-data.js';
 
-export const FORMAT_VERSION = 3;
+export const FORMAT_VERSION = 4;
 
 // The text the owner pastes into the Claude Project's instructions (Settings → Claude instructions).
 // Change FORMAT_VERSION whenever this text changes, so old pastes say "your Claude text is old".
@@ -60,7 +60,8 @@ Rules:
 9. Outside the code box you may write one short line, nothing more.
 10. Connect what belongs together. If my note names one shadchan and one or more singles, that shadchan is the Shadchan of each of those singles, even when I only wrote "the shadchan" or "the shadchanit" without a name. When you link like this, add under Unclear: "assumed <shadchan> is <single>'s shadchan".
 11. A promise to do something later ("she will send me the profile tomorrow") is a [To do] with its date.
-12. In [Update], write Answer only when my note says someone answered.`;
+12. In [Update], write Answer only when my note says someone answered.
+13. When I say "send it to ZugDesk" (and you can use my Google Drive): make a NEW plain text file in my Drive folder "ZugDesk inbox", named "ZugDesk update" and today's date, whose whole text is the block from ZUGDESK ${FORMAT_VERSION} to END. Never change or delete any other file, and never edit my ZugDesk sheet. Then tell me in one line that it is in the inbox. To check who is already in my app, read the file "ZugDesk for Claude" in the folder "ZugDesk".`;
 
 // ---------- reading the block ----------
 const SECTIONS = {
@@ -335,22 +336,28 @@ const shown = (m) => m.cards.filter(c => !orphan(c, m));
 const counted = (m) => shown(m).filter(c => c.include && c.action !== 'skip');
 
 // Opens the preview for pasted text. Resolves true when something was saved.
-export async function openImport(text, { onSaved, onUndone } = {}) {
+// opts.inbox (S8b, Claude's updates from Drive): title "From Claude", one "Add all" button and "Throw these away".
+// Resolves 'discard' when the owner throws them away.
+export async function openImport(text, { onSaved, onUndone, inbox = null } = {}) {
   const parsed = parseBlock(text);
   if (!parsed) { toast('No ZugDesk block found. Copy Claude’s whole answer and try again.', 4500); return false; }
-  if (!parsed.items.length) { toast('The ZugDesk block is empty. Ask Claude to fill it in.', 4500); return false; }
+  if (!parsed.items.length) {
+    if (inbox) { toast('Claude’s update was empty, so it was taken out.', 4500); return 'discard'; }
+    toast('The ZugDesk block is empty. Ask Claude to fill it in.', 4500); return false;
+  }
   const m = await buildModel(parsed);
   const body = h('div', { class: 'bulk-body', 'data-id': 'bulk.body' });
   let saveBtn = null;
   const relabel = () => {
     const n = counted(m).length;
-    if (saveBtn) { saveBtn.textContent = n ? `Add ${n} thing${n === 1 ? '' : 's'}` : 'Nothing to add'; saveBtn.disabled = !n; }
+    if (saveBtn) { saveBtn.textContent = !n ? 'Nothing to add' : inbox ? `Add all (${n})` : `Add ${n} thing${n === 1 ? '' : 's'}`; saveBtn.disabled = !n; }
   };
   const draw = () => {
     const y = body.parentElement?.scrollTop;
     body.innerHTML = '';
     if (m.version < FORMAT_VERSION) body.append(oldCallout());
     if (m.version > FORMAT_VERSION) body.append(h('div', { class: 'callout', 'data-id': 'bulk.newer' }, 'This block was made for a newer ZugDesk. Close and reopen the app to update it; what can be read is shown below.'));
+    if (inbox) body.append(h('p', { class: 'note', 'data-id': 'bulk.inbox-note' }, `Claude sent ${inbox.count} update${inbox.count === 1 ? '' : 's'} to your Drive. Check them, switch off what you do not want, then tap Add all. Nothing changes before that.`));
     if (m.unclear.length) body.append(h('div', { class: 'callout bulk-unclear', 'data-id': 'bulk.unclear' },
       h('b', {}, 'Claude was not sure about:'), h('ul', {}, m.unclear.map(u => h('li', { dir: 'auto' }, u)))));
     const vis = shown(m);
@@ -360,8 +367,9 @@ export async function openImport(text, { onSaved, onUndone } = {}) {
     if (y != null && body.parentElement) body.parentElement.scrollTop = y;
   };
   draw();
-  const p = sheet({ title: 'Add from paste', dataId: 'bulk', className: 'tall bulk-sheet', body,
-    actions: [{ id: 'save', label: 'Add', primary: true, run: async () => {
+  const p = sheet({ title: inbox ? 'From Claude' : 'Add from paste', dataId: 'bulk', className: 'tall bulk-sheet', body,
+    actions: [...(inbox ? [{ id: 'discard', label: 'Throw these away', run: async () => (await confirmDialog({ title: 'Throw these away?', text: 'Claude’s updates are taken out of the list. Nothing is added.', ok: 'Throw away', danger: true, dataId: 'bulk.discard-dialog' })) ? 'discard' : false }] : []),
+      { id: 'save', label: 'Add', primary: true, run: async () => {
       const missing = counted(m).find(c => c.type === 'single' && c.action === 'new' && !c.kind);
       if (missing) {
         toast(`Choose Guy or Girl for ${missing.name || 'the single'} first`, 4000);
@@ -391,7 +399,9 @@ export async function openImport(text, { onSaved, onUndone } = {}) {
     } }] });
   saveBtn = document.querySelector('dialog[data-id="bulk"] [data-id="bulk.save"]');
   relabel();
-  if (await p !== 'save') return false;
+  const picked = await p;
+  if (picked === 'discard') return 'discard';
+  if (picked !== 'save') return false;
   const result = await saveAll(m, text);
   onSaved && onSaved(result);
   const msg = `Added ${result.count} thing${result.count === 1 ? '' : 's'} from Claude`;

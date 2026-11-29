@@ -137,6 +137,12 @@ async function noSheet(p, inShidduch) {
   const r = await sheet({ title: inShidduch ? `End the shidduch with ${store.personName(p)}?` : `No · ${store.personName(p)}`, dataId: 'idea.no-sheet', body: [], actions: acts });
   if (r) run(p, r);
 }
+async function updateSheet(p) {
+  const r = await sheet({ title: `Shidduch with ${store.personName(p)}`, dataId: 'idea.update-sheet', body: [],
+    actions: [{ id: 'again', label: 'We met (today)', primary: true }, { id: 'end', label: 'End it' }] });
+  if (r === 'again') run(p, 'metAgain');
+  else if (r === 'end') noSheet(p, true);
+}
 // st: ideaStatus(...). Returns the button row, or null when there is no step ahead (closed).
 export function stepChips(p, st) {
   const P = pron(p);
@@ -145,6 +151,8 @@ export function stepChips(p, st) {
   const row = (...kids) => h('div', { class: 'pc-status-btns idea-steps', 'data-id': 'idea.steps' }, ...kids);
   if (st.key === 'new') return row(b('Interested', 'interested', () => run(p, 'interested'), true), b(`${P.He} said yes`, 'yes', () => run(p, 'yes')), b('We met', 'met', () => run(p, 'met')), b('No', 'no', () => noSheet(p, false)));
   if (st.key === 'waiting') return row(b(`${P.He} said yes`, 'yes', () => run(p, 'yes'), true), b('We met', 'met', () => run(p, 'met')), b('No', 'no', () => noSheet(p, false)));
-  if (st.key === 'shidduch') return row(b('We met', 'again', () => run(p, 'metAgain'), true), b('Ended', 'end', () => noSheet(p, true)));
+  // In a shidduch: one small button instead of two big ones, so more people fit on the screen (owner request).
+  if (st.key === 'shidduch') return h('div', { class: 'pc-status-btns idea-steps one', 'data-id': 'idea.steps' },
+    h('button', { type: 'button', class: 'btn small', 'data-id': 'idea.step-update', onClick: (e) => { e.preventDefault(); e.stopPropagation(); updateSheet(p); } }, 'Update'));
   return null;
 }
