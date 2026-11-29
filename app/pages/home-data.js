@@ -138,7 +138,7 @@ export function recognize(text, IX, D) {
   return { ranges, refs, unknown, date, action: ACTION_RE.test(text), waiting: WAIT_RE.test(text), answer };
 }
 
-export const firstSentence = (text) => (text.trim().split(/[.!?\n]/)[0] || '').trim().slice(0, 120) || 'Follow up';
+export const firstSentence = (text) => (text.trim().split(/[.!?\n]/)[0] || '').trim().slice(0, 120) || 'To do';
 
 // ---------- History ----------
 // Each row points at its source record; one event can be listed once here and still show
@@ -163,8 +163,8 @@ export function buildHistory(D, extra) {
   for (const f of D.followUps) {
     const who = [cName(f.contactId), pName(f.personId)].filter(Boolean);
     const base = { noteId: f.noteId || null, names: who, href: f.contactId ? `#/contacts/${encodeURIComponent(f.contactId)}` : null, hrefLabel: 'Open contact' };
-    if ((f.createdAt && !f.demo) || f.noteId) rows.push({ ...base, key: 'fu:' + f.id, at: f.createdAt || f.updatedAt, what: (f.kind === 'waiting' ? 'Waiting item added' : 'Follow Up added') + (who.length ? ' · ' + who.join(', ') : ''), text: f.text + (f.dueAt ? ` · due ${store.formatDate(f.dueAt)}` : ''), kind: 'Follow Up' });
-    if (f.done && f.doneAt) rows.push({ ...base, key: 'fud:' + f.id, at: f.doneAt, what: 'Completed Follow Up' + (who.length ? ' · ' + who.join(', ') : ''), text: f.text, kind: 'Follow Up' });
+    if ((f.createdAt && !f.demo) || f.noteId) rows.push({ ...base, key: 'fu:' + f.id, at: f.createdAt || f.updatedAt, what: (f.kind === 'waiting' ? 'Waiting item added' : 'To do added') + (who.length ? ' · ' + who.join(', ') : ''), text: f.text + (f.dueAt ? ` · due ${store.formatDate(f.dueAt)}` : ''), kind: 'To do' });
+    if (f.done && f.doneAt) rows.push({ ...base, key: 'fud:' + f.id, at: f.doneAt, what: 'Done' + (who.length ? ' · ' + who.join(', ') : ''), text: f.text, kind: 'To do' });
   }
   for (const s of extra.stageEvents) {
     const o = extra.offersById.get(s.offerId);

@@ -70,7 +70,7 @@ export async function render(container, params) {
 function drawBackup() {
   const last = store.lastBackupAt(), days = last ? Math.floor((Date.now() - new Date(last).getTime()) / 86400000) : null;
   const hasData = D.notes.length > 0 || D.contacts.length > 0;
-  if (!hasData || (days !== null && days < 14)) { els.backup.replaceChildren(); return; }
+  if (!hasData || (days !== null && days < 14) || store.syncedRecently()) { els.backup.replaceChildren(); return; }
   els.backup.replaceChildren(h('div', { class: 'shh-backup', 'data-id': 'home.backup-reminder' },
     h('span', {}, days === null ? 'No backup has been made on this device yet.' : `Last backup was ${days} days ago.`),
     h('button', { type: 'button', class: 'linkish', 'data-id': 'home.backup-now', onClick: () => import('./backup-sheet.js').then(m => m.exportSheet()) }, 'Back up now')));
@@ -217,7 +217,7 @@ function drawFoot(key, foot, writing, sync) {
     const p = isNew ? 'home.new-note.' : 'home.note-editor.';
     foot.actions = h('button', { type: 'button', class: 'btn small mini', 'aria-haspopup': 'menu', 'aria-expanded': 'false', 'data-id': p + 'actions', onClick: (e) => actionsMenu(e.currentTarget, key, sync) }, 'Actions');
     foot.link = h('button', { type: 'button', class: 'btn small mini', 'aria-haspopup': 'menu', 'aria-expanded': 'false', 'data-id': p + 'link', onClick: (e) => linkFor(e.currentTarget, key, sync) }, 'Link Contact');
-    foot.fu = h('button', { type: 'button', class: 'btn small mini', 'data-id': p + 'follow-up', onClick: () => quickFollowUp(key, sync) }, 'Follow Up');
+    foot.fu = h('button', { type: 'button', class: 'btn small mini', 'data-id': p + 'follow-up', onClick: () => quickFollowUp(key, sync) }, 'To do');
     foot.tools = h('div', { class: 'subtools' }, foot.actions, foot.link, foot.fu);
     foot.queued = h('div', { class: 'ed-queued note' });
     foot.append(foot.tools, foot.queued, h('button', { type: 'button', class: 'btn primary ed-save', 'data-id': p + 'save', onClick: () => save(key) }, isNew ? 'Save Note' : 'Save Update'));
@@ -225,7 +225,7 @@ function drawFoot(key, foot, writing, sync) {
   const n = d.contactIds.length + d.personIds.length;
   foot.tools.classList.toggle('hidden', !writing);
   foot.link.textContent = 'Link Contact' + (n ? ' · ' + n : '');
-  foot.fu.textContent = d.followUp ? '✓ Follow Up' : 'Follow Up';
+  foot.fu.textContent = d.followUp ? '✓ To do' : 'To do';
   foot.fu.classList.toggle('on', !!d.followUp);
   foot.fu.setAttribute('aria-pressed', d.followUp ? 'true' : 'false');
   const q = writing ? queuedText(d) : '';
@@ -233,7 +233,7 @@ function drawFoot(key, foot, writing, sync) {
 }
 function queuedText(d) {
   const out = [];
-  if (d.followUp) out.push(`Follow Up on save${d.followUp.due ? ' · ' + store.formatDate(d.followUp.due) : ' · no date'}`);
+  if (d.followUp) out.push(`To do on save${d.followUp.due ? ' · ' + store.formatDate(d.followUp.due) : ' · no date'}`);
   if (d.waiting) out.push('Waiting item on save');
   if (d.answer) out.push(`Answer update approved: ${d.answer.name} → ${d.answer.value}`);
   return out.join(' · ');
@@ -273,7 +273,7 @@ function chips(key, a, sync) {
     else if (matches.length > 1) list.push(chip('Add to an existing note', async () => { const id = await N.chooseNoteSheet(D, { only: matches.map(n => n.id) }); if (id) { d.targetNoteId = id; persist(); sync(); } }, '', 'home.suggestion-append'));
   }
   if (a.action || a.date) {
-    if (a.action) list.push(chip(d.followUp ? `✓ Follow Up added${d.followUp.due ? ' · ' + store.formatDate(d.followUp.due) : ''}` : `Add follow up${a.date ? ' · ' + store.formatDate(a.date.due) : ''}`,
+    if (a.action) list.push(chip(d.followUp ? `✓ To do added${d.followUp.due ? ' · ' + store.formatDate(d.followUp.due) : ''}` : `Add to do${a.date ? ' · ' + store.formatDate(a.date.due) : ''}`,
       () => quickFollowUp(key, sync), d.followUp ? 'accepted' : 'time', 'home.suggestion-follow-up'));
   }
   if (a.unknown.length) {
@@ -302,12 +302,12 @@ function grow(ta) { ta.style.height = 'auto'; ta.style.height = Math.max(ta.scro
 // ---------- one-tap and detailed Follow Up ----------
 function quickFollowUp(key, sync) {
   const d = draft(key);
-  if (d.followUp) { d.followUp = null; toast('Follow Up removed'); }
+  if (d.followUp) { d.followUp = null; toast('To do removed'); }
   else {
     if (!d.text.trim()) { toast('Write a note first'); return; }
     const a = recognize(d.text, ix(), D);
     d.followUp = { text: firstSentence(d.text), due: a.date ? a.date.due : null };
-    toast(d.followUp.due ? `Follow Up ready for ${store.formatDate(d.followUp.due)}` : 'Follow Up ready — no date needed');
+    toast(d.followUp.due ? `To do ready for ${store.formatDate(d.followUp.due)}` : 'To do ready — no date needed');
   }
   persist(); sync();
 }
@@ -315,9 +315,9 @@ async function followUpDetails(key, sync) {
   const d = draft(key), a = recognize(d.text, ix(), D);
   const text = h('input', { class: 'input', dir: 'auto', value: d.followUp?.text || firstSentence(d.text), 'data-id': 'home.fu-details.text', 'aria-label': 'What needs to happen?' });
   const due = h('input', { class: 'input', type: 'date', value: d.followUp?.due || a.date?.due || '', 'data-id': 'home.fu-details.date', 'aria-label': 'Date (optional)' });
-  const acts = [{ id: 'save', label: 'Use this Follow Up', primary: true, run: () => { d.followUp = { text: text.value.trim() || 'Follow up', due: due.value || null }; persist(); sync(); } }];
-  if (d.followUp) acts.unshift({ id: 'remove', label: 'No Follow Up', run: () => { d.followUp = null; persist(); sync(); } });
-  await sheet({ title: 'Follow Up details', dataId: 'home.fu-details', body: [
+  const acts = [{ id: 'save', label: 'Use this to do', primary: true, run: () => { d.followUp = { text: text.value.trim() || 'To do', due: due.value || null }; persist(); sync(); } }];
+  if (d.followUp) acts.unshift({ id: 'remove', label: 'No to do', run: () => { d.followUp = null; persist(); sync(); } });
+  await sheet({ title: 'To do details', dataId: 'home.fu-details', body: [
     h('div', { class: 'field' }, h('label', {}, 'What needs to happen?'), text),
     h('div', { class: 'field' }, h('label', {}, 'Date (optional)'), due),
     h('p', { class: 'note' }, 'Saved with the note. Nothing is sent to anyone.')], actions: acts });
@@ -359,7 +359,7 @@ function actionsMenu(anchor, key, sync) {
   N.openMenu(anchor, isNew ? 'home.actions-menu' : 'home.note-actions-menu', (panel) => {
     const chosen = isNew ? d.color : note?.color || 'plain';
     panel.append(...[h('div', { class: 'qtitle' }, 'More actions'),
-      N.menuItem('Follow Up details', 'Date / description', () => { N.closeMenu(); followUpDetails(key, sync); }, { dataId: 'home.actions.follow-up-details' }),
+      N.menuItem('To do details', 'Date / description', () => { N.closeMenu(); followUpDetails(key, sync); }, { dataId: 'home.actions.follow-up-details' }),
       isNew ? N.menuItem('Add to an existing note', '', async () => { N.closeMenu(); const id = await N.chooseNoteSheet(D); if (id) { d.targetNoteId = id; persist(); sync(); } }, { dataId: 'home.actions.add-existing' }) : null,
       N.menuItem('Waiting for someone', d.waiting ? 'on save' : '', () => { d.waiting = !d.waiting; persist(); N.closeMenu(); sync(); toast(d.waiting ? 'Waiting item will be added when you save' : 'Waiting item removed'); }, { tick: d.waiting, dataId: 'home.actions.waiting' }),
       N.menuItem('Create new contact', '', async () => {
@@ -384,7 +384,7 @@ function actionsMenu(anchor, key, sync) {
 
 // Delete a note: asks first. Used by the Actions menu and by the Delete button on an open note.
 async function deleteNoteFlow(note, key = 'note:' + note.id) {
-  if (!(await confirmDialog({ title: 'Delete this note?', text: 'Its dated entries also disappear from every linked contact and person. Follow Ups stay.', ok: 'Delete note', danger: true, dataId: 'home.delete-note-dialog' }))) return;
+  if (!(await confirmDialog({ title: 'Delete this note?', text: 'Its dated entries also disappear from every linked contact and person. To dos stay.', ok: 'Delete note', danger: true, dataId: 'home.delete-note-dialog' }))) return;
   await N.deleteNote(note); delete drafts[key]; persist(); if (U.expanded === note.id) U.expanded = null; toast('Note deleted');
 }
 
@@ -427,7 +427,7 @@ async function saveNow(key) {
   if (d.followUp) await store.followUps.save({ noteId: note.id, contactId, personId, kind: 'task', text: d.followUp.text, dueAt: d.followUp.due || null, done: false });
   if (d.waiting) await store.followUps.save({ noteId: note.id, contactId, personId, kind: 'waiting', text: 'Waiting: ' + firstSentence(text), dueAt: null, done: false });
   if (d.answer) await applyAnswer(d.answer);
-  const msg = (key === 'new' && !d.targetNoteId ? 'Note saved' : 'Dated update added') + (d.followUp ? ' · Follow Up added' : '') + (d.answer ? ' · answer updated' : '');
+  const msg = (key === 'new' && !d.targetNoteId ? 'Note saved' : 'Dated update added') + (d.followUp ? ' · To do added' : '') + (d.answer ? ' · answer updated' : '');
   delete drafts[key]; delete voicePend[key]; persist();
   if (key === 'new') drawComposer(); else U.expanded = note.id;
   toast(msg + (!U.allNotes && aboutPerson(note) && U.expanded !== note.id ? ' · find it on the person’s Notes tab or under All' : ''), 4000);
@@ -444,7 +444,7 @@ function secHead(eyebrow, title, count, id) {
 // each has its own screen. On a wide screen the tabs are hidden and all sections show in columns.
 // Tabs inside Home, not navigation destinations (spec/home.md keeps both on Home).
 const PHONE = window.matchMedia('(max-width: 899px)');
-const SECTIONS = [['notes', 'Notes'], ['followups', 'To Do List'], ['history', 'History']];
+const SECTIONS = [['notes', 'Notes'], ['followups', 'To do'], ['history', 'History']];
 let section = 'notes';
 function tabRow() {
   els.tabs = h('div', { class: 'home-tabs', role: 'tablist', 'aria-label': 'Home sections', 'data-id': 'home.tabs' },
@@ -506,7 +506,7 @@ function drawNotes() {
 async function deleteAllFlow(list) {
   if (!list.length) return;
   const which = U.allNotes ? 'all your notes, including the ones about people' : 'all your own notes (notes about people stay)';
-  if (!(await confirmDialog({ title: `Delete ${list.length} notes?`, text: `This deletes ${which}, pinned ones too, and their dated entries. Follow Ups stay. It cannot be undone — to keep a copy first, use Settings → Export backup.`, ok: `Delete ${list.length} notes`, danger: true, dataId: 'home.delete-all-dialog' }))) return;
+  if (!(await confirmDialog({ title: `Delete ${list.length} notes?`, text: `This deletes ${which}, pinned ones too, and their dated entries. To dos stay. It cannot be undone — to keep a copy first, use Settings → Export backup.`, ok: `Delete ${list.length} notes`, danger: true, dataId: 'home.delete-all-dialog' }))) return;
   await N.deleteNotes(list);
   for (const n of list) delete drafts['note:' + n.id];
   persist(); U.expanded = null; toast(`${list.length} notes deleted`);
@@ -561,7 +561,7 @@ function drawFollowUps() {
   const shown = U.fuAll ? open : open.slice(0, FU_FIRST);
   els.fus.innerHTML = '';
   els.fus.append(SHH ? h('div', { class: 'note-group-title', 'data-id': 'home.followups-head' }, 'My follow-ups ', h('span', { class: 'count' }, String(open.length))) : secHead('To do', 'Follow Ups', open.length, 'home.followups-head'));
-  if (!open.length) { els.fus.append(h('p', { class: 'note home-empty' }, 'Nothing waiting. Tap Follow Up while writing a note to add one.')); return; }
+  if (!open.length) { els.fus.append(h('p', { class: 'note home-empty' }, 'Nothing waiting. Tap To do while writing a note to add one.')); return; }
   els.fus.append(h('ul', { class: 'fu-lines' }, shown.map(fuRow)));
   if (open.length > FU_FIRST) els.fus.append(h('button', { type: 'button', class: 'section-expand', 'data-id': 'home.followups-more', 'aria-expanded': U.fuAll ? 'true' : 'false',
     onClick: () => { U.fuAll = !U.fuAll; drawFollowUps(); } }, U.fuAll ? 'Show less' : `See all (${open.length})`));
@@ -576,7 +576,7 @@ function fuRow(f) {
       onClick: async () => {
         const before = { ...f };
         await store.followUps.save({ ...f, done: true, doneAt: store.now() });
-        toast('Follow Up done — the note and history stay', 5000, { label: 'Undo', run: () => store.followUps.save(before) });
+        toast('Done — the note and history stay', 5000, { label: 'Undo', run: () => store.followUps.save(before) });
       } }),
     h('div', { class: 'fu-main' },
       h('button', { type: 'button', class: 'fu-title', dir: 'auto', 'data-id': 'home.followup-edit', onClick: () => editFollowUp(f) }, f.text),
@@ -588,11 +588,11 @@ function fuRow(f) {
 async function editFollowUp(f) {
   const text = h('input', { class: 'input', dir: 'auto', value: f.text, 'data-id': 'home.followup-sheet.text', 'aria-label': 'What needs to happen?' });
   const due = h('input', { class: 'input', type: 'date', value: f.dueAt || '', 'data-id': 'home.followup-sheet.date', 'aria-label': 'Date (optional)' });
-  await sheet({ title: f.kind === 'waiting' ? 'Waiting item' : 'Follow Up', dataId: 'home.followup-sheet', body: [
+  await sheet({ title: f.kind === 'waiting' ? 'Waiting item' : 'To do', dataId: 'home.followup-sheet', body: [
     h('div', { class: 'field' }, h('label', {}, 'What needs to happen?'), text),
     h('div', { class: 'field' }, h('label', {}, 'Date (optional)'), due)],
     actions: [
-      { id: 'delete', label: 'Delete', danger: true, run: async () => { if (!(await confirmDialog({ title: 'Delete this Follow Up?', text: 'Use the circle instead if it is done — that keeps it in History.', ok: 'Delete', danger: true, dataId: 'home.followup-delete-dialog' }))) return false; await store.followUps.remove(f.id); toast('Deleted'); } },
+      { id: 'delete', label: 'Delete', danger: true, run: async () => { if (!(await confirmDialog({ title: 'Delete this to do?', text: 'Use the circle instead if it is done — that keeps it in History.', ok: 'Delete', danger: true, dataId: 'home.followup-delete-dialog' }))) return false; await store.followUps.remove(f.id); toast('Deleted'); } },
       { id: 'save', label: 'Save', primary: true, run: async () => { await store.followUps.save({ ...f, text: text.value.trim() || f.text, dueAt: due.value || null }); toast('Saved'); } }] });
 }
 
@@ -655,7 +655,7 @@ function drawSearch() {
     return resultRow(`${store.eventTypeLabel(e.type)}${c ? ' · ' + store.displayName(c) : ''} · ${store.formatDate(e.at)}`, e.text, c ? `#/contacts/${encodeURIComponent(c.id)}` : null);
   })]);
   const fus = D.followUps.filter(f => has(f.text));
-  if (fus.length) groups.push(['Follow Ups', fus.slice(0, 8).map(f => resultRow((f.done ? '✓ ' : '') + f.text, f.dueAt ? store.formatDate(f.dueAt) : (f.kind === 'waiting' ? 'Waiting' : 'No date'), null, () => editFollowUp(f)))]);
+  if (fus.length) groups.push(['To dos', fus.slice(0, 8).map(f => resultRow((f.done ? '✓ ' : '') + f.text, f.dueAt ? store.formatDate(f.dueAt) : (f.kind === 'waiting' ? 'Waiting' : 'No date'), null, () => editFollowUp(f)))]);
   const hist = buildHistory(D, X).filter(r => r.kind !== 'Note' && r.kind !== 'Note update' && r.kind !== 'Conversation' && (has(r.what) || has(r.text)));
   if (hist.length) groups.push(['History', hist.slice(0, 8).map(r => resultRow(r.what, r.text, r.href, r.noteId ? () => openNote(r.noteId) : null))]);
   els.results.append(h('div', { class: 'home-sec-head' }, h('h2', {}, 'Search results'),
@@ -685,7 +685,7 @@ function modeToggle() {
 function syncButton() {
   const btn = h('button', { type: 'button', class: 'home-sync-btn', 'data-id': 'home.sync', 'aria-label': 'Sync my devices now', onClick: async () => {
     const r = await DS.syncNow();
-    if (r && r.ok) { const got = r.pulled ? r.pulled.total : 0; toast(got ? `In step: ${got} records came in.` : 'In step.', 4000); }
+    if (r && r.ok) { const got = r.pulled ? r.pulled.total : 0; toast(got ? `Up to date: ${got} records came in.` : 'Up to date.', 4000); }
     else if (r && r.text) toast(r.text, 6000);
   } }, 'Sync');
   const paint = () => {

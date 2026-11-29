@@ -18,22 +18,22 @@ async function copyText(text, okMsg) {
     document.body.append(ta); ta.select();
     let ok = false; try { ok = document.execCommand('copy'); } catch {}
     ta.remove();
-    toast(ok ? okMsg : 'This browser blocked copying. Try again, or use a computer for this step.', 5000);
+    toast(ok ? okMsg : 'Copying was blocked. Try again, or use a computer.', 5000);
     return ok;
   }
 }
 
 const STEPS = [
-  'On a computer (easier) open sheets.google.com with your own Google account and make a new, empty sheet. Name it “ZugDesk”.',
-  'In the sheet: Extensions → Apps Script. Delete the text that is there.',
-  'In this app open “Connection” below and tap “Copy the script”. Paste it into Apps Script (it has your own key inside). Tap the save icon.',
-  'Tap Deploy → New deployment → the gear → Web app. Execute as: Me. Who has access: Anyone (not “Anyone with a Google account”). Tap Deploy.',
-  'Google asks for permission: Authorize access → choose your account → “Google hasn’t verified this app” → Advanced → Go to … (unsafe) → Allow. It is your own script; it asks to use this sheet and to keep a few files in your Drive.',
-  'Copy the Web app address (it ends in /exec), paste it into “Connection” → Web app address, and tap “Test connection”.',
+  'On a computer, open sheets.google.com with your own Google account. Make a new sheet named “ZugDesk”.',
+  'In the sheet: Extensions → Apps Script. Delete the text there.',
+  'Here: “Connection” below → “Copy the script”. Paste it into Apps Script and save.',
+  'Deploy → New deployment → gear → Web app. Execute as: Me. Who has access: Anyone (not “Anyone with a Google account”). Deploy.',
+  'Google asks permission: Authorize access → your account → “Google hasn’t verified this app” → Advanced → Go to … (unsafe) → Allow. It is your own script, so this is fine.',
+  'Copy the Web app address (ends in /exec). Paste it in “Connection” and tap “Test connection”.',
   'Switch on “Online with my Google” and choose a sync password. Write it down: it cannot be recovered.',
-  'Other device: here tap “Add another device” → Copy the code and send it to yourself. There: Settings → Online (my Google) → “Join with a code” → paste it → the same password. After that it runs by itself.',
+  'Other device: here, “Add another device” → Copy the code → send it to yourself. There: Settings → Online (my Google) → “Join with a code” → paste → same password.',
 ];
-const UPDATE_STEPS = 'When the app says the script is old: tap “Copy the script”, paste it over the old text in Apps Script, save, then Deploy → Manage deployments → the pencil → Version: New version → Deploy. If Google asks for permission again, allow it (as in step 5). The address stays the same. (Do not choose “New deployment”: that makes a new address.)';
+const UPDATE_STEPS = 'If the app says the script is old: “Copy the script”, paste it over the old one in Apps Script, save. Then Deploy → Manage deployments → pencil → Version: New version → Deploy. Allow if Google asks. Do not choose “New deployment”: that changes the address.';
 
 const at = (iso) => iso ? `${store.formatDate(iso)}, ${new Date(iso).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}` : '';
 
@@ -56,11 +56,11 @@ export async function onlineSection(fold, toggle) {
   function saveAddress(v) {
     const a = sync.cleanAddress(v);
     if (a === sync.getConfig().address) return;
-    sync.setConfig({ address: a, error: a && !sync.addressLooksRight(a) ? 'This does not look like a web app address. It starts with https://script.google.com/macros/s/ and ends with /exec.' : '' });
+    sync.setConfig({ address: a, error: a && !sync.addressLooksRight(a) ? 'Not a web app address. It starts with https://script.google.com/macros/s/ and ends with /exec.' : '' });
   }
 
   // ---------- the sheet copy for Claude (Single Mode) ----------
-  const claudeCopy = isShadchan ? null : toggle('settings.online-claude-copy', 'Also send a copy for Claude to read', 'Your sheet, and the file “ZugDesk for Claude” in Drive. The demo, Recently deleted and My Profile are not sent.', c.on, (v) => {
+  const claudeCopy = isShadchan ? null : toggle('settings.online-claude-copy', 'Copy for Claude', 'Goes to your sheet and “ZugDesk for Claude” in Drive. Not sent: demo, deleted, My Profile.', c.on, (v) => {
     saveAddress(address.value);
     sync.setConfig({ on: v, note: '', question: null, ...(v ? {} : { error: '' }) });
     if (v) sheetRound().then(r => r && r.ok && toast(r.sent || r.removed ? `Sheet: ${r.sent} sent${r.removed ? `, ${r.removed} taken out` : ''}` : 'Sheet: already up to date'));
@@ -91,7 +91,7 @@ export async function onlineSection(fold, toggle) {
       const r = await ds.syncNow({ noAfter: true });
       if (!r.ok) { if (r.text) toast(r.text, 6000); return; }
       const got = r.pulled ? r.pulled.total : 0;
-      said.push(got ? `In step: ${got} records came in` : 'In step');
+      said.push(got ? `Up to date: ${got} records came in` : 'Up to date');
     }
     if (sheetOn) {
       const r = await sheetRound();
@@ -107,7 +107,7 @@ export async function onlineSection(fold, toggle) {
   function report(r, first) {
     if (r && r.ok) {
       const got = r.pulled ? r.pulled.total : 0;
-      toast(first ? (got ? `Joined: ${got} records came in from your other device.` : 'On. Your records are in your Drive, locked.') : got ? `In step: ${got} records came in.` : 'In step.', 5000);
+      toast(first ? (got ? `Joined: ${got} records came in from your other device.` : 'On. Your records are in your Drive, locked.') : got ? `Up to date: ${got} records came in.` : 'Up to date.', 5000);
     } else if (r && r.text) toast(r.text, 6000);
   }
 
@@ -121,7 +121,7 @@ export async function onlineSection(fold, toggle) {
     else if (!d.on && !sheetOn) text = ds.connected() ? 'Off. Nothing leaves this device.' : 'Off. Not connected yet: see “How to set it up (once)”.';
     else {
       const bits = [];
-      if (d.on) bits.push(d.lastAt ? `Devices in step ${at(d.lastAt)}` : 'Devices: not in step yet');
+      if (d.on) bits.push(d.lastAt ? `Devices up to date ${at(d.lastAt)}` : 'Devices: not synced yet');
       if (sheetOn) bits.push(s.lastAt ? `Copy for Claude sent ${at(s.lastAt)}` : 'Copy for Claude: not sent yet');
       text = 'On. ' + bits.join(' · ') + '.';
     }
@@ -137,11 +137,14 @@ export async function onlineSection(fold, toggle) {
         h('button', { class: 'btn', type: 'button', 'data-id': 'settings.online-question-yes', onClick: () => sheetRound({ allowOther: true, allowBig: big }) }, big ? 'Make it match' : 'Send from this device'),
         h('button', { class: 'btn', type: 'button', 'data-id': 'settings.online-question-no', onClick: () => sync.setConfig({ question: null, on: false, note: 'Copy for Claude switched off. Nothing was sent.' }) }, 'No, switch it off')));
     }
+    // Join is for a device that is not on yet; Add another device is for one that is (.btn's display beats hidden).
+    parts.joinBtn.style.display = d.on ? 'none' : '';
+    parts.addBtn.style.display = d.on ? '' : 'none';
     if (IB) {
       const n = IB.pending().length;
       inboxLine.textContent = IB.scriptOld()
         ? 'Claude’s updates: the script in your sheet is old. Update it (Connection → steps) to get them.'
-        : `Claude’s updates: Claude puts them in the Drive folder “ZugDesk inbox”; Sync brings them to Home, and nothing is added before you tap Add all.${n ? ` Waiting now: ${n}.` : ''}`;
+        : `Claude’s updates: Sync brings them from the Drive folder “ZugDesk inbox” to Home. Nothing is added until you tap Add all.${n ? ` Waiting now: ${n}.` : ''}`;
       inboxLine.classList.toggle('online-error', IB.scriptOld());
     }
   }
@@ -151,17 +154,18 @@ export async function onlineSection(fold, toggle) {
 
   const connected = ds.connected();
   const node = fold('Online (my Google)', 'settings.online',
-    h('p', { class: 'note' }, 'Uses your own Google account. Your phone and your computer keep the same records by themselves (after a change, when the app opens and every few minutes). The last 14 days are kept as daily copies in your Drive.'
-      + (isShadchan ? '' : ' It can also send a copy for Claude to read, and bring in Claude’s updates.')),
-    isShadchan ? h('p', { class: 'note', 'data-id': 'settings.online-shadchan' }, 'Shadchan Mode: your devices are kept the same here too (both modes are in the one locked file). The copy for Claude and Claude’s updates work in Single Mode only, for now.') : null,
+    h('p', { class: 'note' }, 'Uses your own Google account. Phone and computer stay the same by themselves. Your Drive keeps a daily copy for 14 days.'
+      + (isShadchan ? '' : ' It can also send a copy for Claude and bring in Claude’s updates.')),
+    isShadchan ? h('p', { class: 'note', 'data-id': 'settings.online-shadchan' }, 'Devices stay the same in both modes. The copy for Claude and Claude’s updates are Single Mode only, for now.') : null,
     parts.sw,
     claudeCopy,
     h('div', { class: 'btn-row' },
       h('button', { class: 'btn', type: 'button', 'data-id': 'settings.online-sync', onClick: syncAll }, 'Sync now'),
-      parts.addBtn, parts.joinBtn),
+      parts.joinBtn),
     statusLine, errorLine, question, parts.pwBtn, parts.clashBox,
     IB ? inboxLine : null,
-    h('p', { class: 'note', 'data-id': 'settings.online-privacy' }, 'Privacy: the device file is locked with your sync password before it leaves the device. The sheet and “ZugDesk for Claude” are not locked: they hold other people’s details, so never share them or turn on “Anyone with the link”.'),
+    h('p', { class: 'note', 'data-id': 'settings.online-privacy' }, 'Privacy: the device file is locked with your sync password. The sheet and “ZugDesk for Claude” are not locked and hold other people’s details: never share them or turn on “Anyone with the link”.'),
+    h('div', { class: 'btn-row' }, parts.addBtn),
     h('details', { class: 'claude-text', 'data-id': 'settings.online-steps', open: !connected || null },
       h('summary', {}, 'How to set it up (once)'),
       h('ol', { class: 'online-steps' }, STEPS.map(s => h('li', {}, s)))),
@@ -170,7 +174,7 @@ export async function onlineSection(fold, toggle) {
       h('label', { class: 'field', 'data-id': 'settings.online-address-field' }, h('span', { class: 'note' }, 'Web app address'), address),
       h('div', { class: 'btn-row' },
         h('button', { class: 'btn', type: 'button', 'data-id': 'settings.online-copy-script', onClick: async () => {
-          try { await copyText(await sync.scriptText(), 'Script copied, with your key inside. Paste it into Apps Script.'); }
+          try { await copyText(await sync.scriptText(), 'Script copied. Paste it into Apps Script.'); }
           catch { toast('Could not load the script. Try again when online.', 4000); }
         } }, 'Copy the script'),
         h('button', { class: 'btn', type: 'button', 'data-id': 'settings.online-test', onClick: async () => {
@@ -180,16 +184,16 @@ export async function onlineSection(fold, toggle) {
           toast(r.text, 5000);
         } }, 'Test connection')),
       h('p', { class: 'note' }, UPDATE_STEPS),
-      h('p', { class: 'note' }, 'New key: makes a new secret key. Then copy the script again, paste it in and deploy a new version, and join your other devices again with a new code.'),
+      h('p', { class: 'note' }, 'New key: the old one stops working. You then update the script and join your other devices again.'),
       h('button', { class: 'btn', type: 'button', 'data-id': 'settings.online-new-key', onClick: async () => {
         if (await confirmDialog({ title: 'Make a new key?', text: 'The old key stops working. Afterwards: Copy the script, paste it into Apps Script and deploy a new version. Then join your other devices again with a new code.', ok: 'New key', dataId: 'settings.online-new-key-dialog' })) {
           sync.newKey(); toast('New key made. Now copy the script again.', 5000);
         }
       } }, 'New key'),
-      h('p', { class: 'note' }, 'To cut the link completely: in Apps Script, Deploy → Manage deployments → Archive. Switching off here stops this device.')),
+      h('p', { class: 'note' }, 'To cut the link fully: Apps Script → Deploy → Manage deployments → Archive. Switching off here only stops this device.')),
     h('details', { class: 'claude-text', 'data-id': 'settings.online-daily' },
       h('summary', {}, 'Something went wrong? Daily copies'),
-      h('p', { class: 'note' }, 'Your Drive keeps one copy a day for the last 14 days: folder “ZugDesk” → “Daily copies” (needs the script from version 3). To use one: download it on this device, then Settings → Backup → Import backup → choose the file → type your sync password → Merge. Anything that was lost comes back; what was changed after that day stays as it is.')),
+      h('p', { class: 'note' }, 'Your Drive keeps a copy a day for 14 days: folder “ZugDesk” → “Daily copies”. To use one: download it here, then Backup → Import backup → the file → your sync password → Merge. What was lost comes back; newer changes stay.')),
     parts.more);
   if (keepOpen ?? (ds.getConfig().on || c.on)) node.open = true;
   node.addEventListener('toggle', () => { keepOpen = node.open; });

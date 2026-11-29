@@ -7,14 +7,14 @@ import { h, sheet, toast, confirmDialog } from '../js/ui.js';
 
 const T = {
   title: 'Make a backup',
-  lead: 'One file with everything on this device, both modes. Keep it somewhere safe (your email, a USB stick, a cloud folder) or move it to another device.',
+  lead: 'One file with everything on this device, both modes. Keep it safe (email, USB stick, cloud) or move it to another device.',
   lockOn: 'Lock it with a password',
-  lockHint: 'Anyone who finds the file sees nothing without the password.',
+  lockHint: 'Nobody can read the file without the password.',
   pw: 'Password', pw2: 'Type it again',
   show: 'Show password',
-  warn: 'Write the password down somewhere safe. If it is forgotten, the backup cannot be opened, not by you and not by us.',
+  warn: 'Write the password down. If you forget it, nobody can open the backup.',
   files: (n) => `Include files and voice notes (${n})`,
-  filesHint: 'Files make the backup much bigger. Without them the backup is small and quick; importing it never removes the files already on a device.',
+  filesHint: 'Makes the backup much bigger. Leaving them out never removes files already on a device.',
   noFiles: 'No attached files or voice notes on this device.',
   make: 'Make backup',
   short: 'Use at least 6 characters',
@@ -99,18 +99,18 @@ export async function importBackup(file) {
   if (err) { toast(err, 5000); return; }
   const rows = store.backupRows(json);
   // A backup made before Shadchan Mode existed only holds Single Mode.
-  const scope = json.shadchan ? 'It holds both modes.' : 'It holds Single Mode only, so Shadchan Mode records on this device are not touched.';
-  const files = json.noFiles ? ' It has no attached files, so the files on this device stay.' : '';
+  const scope = json.shadchan ? 'It holds both modes.' : 'Single Mode only: Shadchan Mode records here are not touched.';
+  const files = json.noFiles ? ' No attached files inside, so files here stay.' : '';
   // Three plain choices (Merge is the safe one, so it is the highlighted button); Close or Back cancels.
   const how = await sheet({ title: 'Import this backup?', dataId: 'settings.import-dialog',
     body: [h('p', {}, `${rows} records from ${new Date(json.exportedAt).toLocaleString()}. ${scope}${files}`),
-      h('p', { class: 'note' }, '“Merge” keeps what is on this device and brings in what is new or changed later in the backup (use it to keep phone and computer in step). “Replace” deletes what is on this device first.')],
+      h('p', { class: 'note' }, '“Merge” keeps what is here and adds what is new or newer in the backup. “Replace” deletes what is here first.')],
     actions: [{ id: 'merge', label: 'Merge', primary: true }, { id: 'replace', label: 'Replace', danger: true }] });
   if (!how) { toast('Import cancelled'); return; }
   const replace = how === 'replace';
   if (replace && !(await confirmDialog({ title: 'Replace everything on this device?', text: 'What is on this device now is deleted first and the backup takes its place.', ok: 'Replace', danger: true, dataId: 'settings.replace-dialog' }))) { toast('Import cancelled'); return; }
   try {
     const r = await store.importAll(json, replace ? 'replace' : 'merge');
-    toast(r.keptHere ? `Brought in ${r.total} records; kept ${r.keptHere} that were newer on this device` : `Imported ${r.total} records`, 5000);
+    toast(r.keptHere ? `Imported ${r.total} records; kept ${r.keptHere} newer ones here` : `Imported ${r.total} records`, 5000);
   } catch (e) { console.error(e); toast('Import failed: ' + e.message, 5000); }
 }

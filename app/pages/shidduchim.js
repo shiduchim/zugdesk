@@ -198,7 +198,7 @@ function updateForm(m) {
     if (!text.value.trim() && !pend.audio?.length) { toast('Write a few words or record a voice note first'); text.focus(); return; }
     const r = await sh.addNote(m, text.value.trim() || 'Voice note', await savePending(pend));
     S.updateId = null; S.updateText = '';
-    toast('Update saved', 2600, { label: 'Undo', run: () => r.undo().then(() => toast('Last change undone')) });
+    toast('Update saved', 6000, { label: 'Undo', run: () => r.undo().then(() => toast('Last change undone')) });
   } },
     h('label', { for: 'sh-update-' + m.o.id }, 'What happened?'),
     addMic(Object.assign(text, { id: 'sh-update-' + m.o.id }), { dataId: 'shidduchim.update-mic', pend: VP[m.o.id] || (VP[m.o.id] = {}) }),
@@ -215,7 +215,7 @@ async function quickAnswer(m, side, value) {
   if (value === 'No') { await endDialog(m, { side }); return; }
   const r = await sh.setAnswer(m, side, value);
   if (!r) return;
-  toast(`${sh.sideName(m, side)}'s answer → ${value || 'Not answered yet'}`, 2600, { label: 'Undo', run: () => undoTo(r.undo, m.lane) });
+  toast(`${sh.sideName(m, side)}'s answer → ${value || 'Not answered yet'}`, 6000, { label: 'Undo', run: () => undoTo(r.undo, m.lane) });
 }
 
 async function quickStage(m, phase) {
@@ -225,7 +225,7 @@ async function quickStage(m, phase) {
   if (!r) return;
   if (r.refused) { toast(r.refused, 4000); return; }
   S.lane = phase === 'dating' ? 'progress' : 'offers';
-  toast('Stage updated', 2600, { label: 'Undo', run: () => undoTo(r.undo, m.lane) });
+  toast('Stage updated', 6000, { label: 'Undo', run: () => undoTo(r.undo, m.lane) });
 }
 
 async function undoTo(undo, lane) { await undo(); S.lane = lane; toast('Last change undone'); }
@@ -247,7 +247,7 @@ export async function endDialog(m, { side = null, afterEnd = null } = {}) {
       const r = await sh.endTry(m, { endedBy, reason: reason.value, source: source.value, saidNo: !!side });
       if (!r) return false;
       S.lane = 'ended'; S.menu = null;
-      toast('Ended', 2600, { label: 'Undo', run: () => undoTo(r.undo, m.lane) });
+      toast('Ended', 6000, { label: 'Undo', run: () => undoTo(r.undo, m.lane) });
       afterEnd && afterEnd();
     } }] });
   if (res === null) draw(true);

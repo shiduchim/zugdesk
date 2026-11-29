@@ -24,7 +24,7 @@ const T = {
   engagedAuto: 'Engaged: set by the shidduch itself.',
   openShidduch: 'Open the shidduch',
   busyTitle: 'Busy elsewhere',
-  busyText: 'When should you check again? A follow-up is made for that day. Leave empty for no reminder.',
+  busyText: 'When should you check again? A to do is made for that day. Leave empty for no reminder.',
   busyFu: (name) => `Check if ${name} is free again`,
 };
 const STALE_DAYS = 90; // older than this, "Last confirmed looking" is shown in the warning colour
@@ -77,6 +77,6 @@ async function setStatus(p, v, save, select) {
   await save({ status: 'busy', busyUntil: d, statusBy: null }, true);
   if (d) {
     await store.followUps.save({ personId: p.id, contactId: null, noteId: null, kind: 'task', text: T.busyFu(store.personName(p)), dueAt: d, done: false });
-    toast('Busy · follow-up made for ' + dateOnly(d));
+    toast('Busy · to do made for ' + dateOnly(d));
   }
 }

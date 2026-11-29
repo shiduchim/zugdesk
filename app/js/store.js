@@ -12,7 +12,7 @@ import { makeDemoContacts, makeDemoActivity, makeDemoPeople, makeDemoShidduchim,
 const DB = isShadchan ? SHADCHAN_DB : SINGLE_DB;
 const { idb } = DB;
 export const SCHEMA_VERSION = DB.version;
-export const APP_VERSION = '0.11.0'; // raise the last number with each batch of changes, so Settings shows whether the phone has the update
+export const APP_VERSION = '0.11.2'; // raise the last number with each batch of changes, so Settings shows whether the phone has the update
 export const STAGE = isShadchan ? 'S6' : 8; // last finished stage of this mode (shown in Settings → About)
 
 const listeners = new Set();
@@ -568,6 +568,13 @@ export async function restoreCopy(dbName, storeName, rec) {
   return out;
 }
 export const DEVSYNC_KEY = 'zugdesk.devsync';
+// Devices kept the same and in step lately: Drive holds a locked copy (and daily copies), so Home's backup reminder rests.
+export function syncedRecently(days = 3) {
+  try {
+    const d = JSON.parse(localStorage.getItem(DEVSYNC_KEY) || '{}');
+    return !!(d.on && d.lastAt && Date.now() - new Date(d.lastAt).getTime() < days * 86400000);
+  } catch { return false; }
+}
 
 // Online copy (S8a, js/sync.js): its address and key live in their OWN localStorage entry, never in prefs or
 // meta (both travel inside backup files). Reset and Import with Replace switch it off.

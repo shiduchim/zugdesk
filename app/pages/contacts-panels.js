@@ -23,7 +23,7 @@ export function lastText(c) {
 export function statusText(c) {
   const open = D.x.get(c.id).open;
   const s = STATUS_LABEL[c.status] || '';
-  if (open.length) return [s, `follow-up${open[0].dueAt ? ' ' + shortDate(open[0].dueAt) : ''}`].filter(Boolean).join(' · ');
+  if (open.length) return [s, `to do${open[0].dueAt ? ' ' + shortDate(open[0].dueAt) : ''}`].filter(Boolean).join(' · ');
   return s;
 }
 
@@ -157,14 +157,14 @@ function followUpsSection(c) {
   const st = STATUS_LABEL[c.status];
   if (!fus.length && !st) return null;
   return h('section', { class: 'psec', 'data-id': 'contact.followups' },
-    h('h3', { class: 'eyebrow' }, 'Next follow-up and current matter'),
+    h('h3', { class: 'eyebrow' }, 'Next to do and current matter'),
     st ? h('p', { class: 'status-line', 'data-id': 'contact.status' }, h('span', { class: 'status-pill ' + c.status }, st)) : null,
     fus.map(f => h('div', { class: 'fu-row', 'data-id': 'contact.followup' },
       h('label', { class: 'fu-check' },
         h('input', { type: 'checkbox', 'aria-label': 'Mark done', 'data-id': 'contact.followup.done', onChange: async () => {
-          await store.followUps.save({ ...f, done: true, doneAt: store.now() }); toast('Follow-up done');
+          await store.followUps.save({ ...f, done: true, doneAt: store.now() }); toast('To do done');
         } }),
-        h('span', { dir: 'auto' }, f.text || 'Follow up')),
+        h('span', { dir: 'auto' }, f.text || 'To do')),
       h('span', { class: 'when' }, f.dueAt ? shortDate(f.dueAt) : 'no date'),
       h('button', { class: 'linkish', type: 'button', 'data-id': 'contact.followup.edit', onClick: () => followUpSheet(c, f) }, 'Edit'))));
 }
@@ -172,12 +172,12 @@ function followUpsSection(c) {
 export async function followUpSheet(c, f = null) {
   const text = h('input', { class: 'input', dir: 'auto', value: f?.text || '', placeholder: 'e.g. Ask whether there is any news', 'data-id': 'followup-sheet.text' });
   const due = h('input', { class: 'input', type: 'date', value: f?.dueAt || '', 'data-id': 'followup-sheet.date' });
-  const acts = [{ id: 'save', label: 'Save follow-up', primary: true, run: async () => {
-    await store.followUps.save({ ...(f || {}), contactId: c.id, personId: f?.personId || null, text: text.value.trim() || 'Follow up', dueAt: due.value || null, done: false });
-    toast('Follow-up saved');
+  const acts = [{ id: 'save', label: 'Save to do', primary: true, run: async () => {
+    await store.followUps.save({ ...(f || {}), contactId: c.id, personId: f?.personId || null, text: text.value.trim() || 'To do', dueAt: due.value || null, done: false });
+    toast('To do saved');
   } }];
-  if (f) acts.unshift({ id: 'delete', label: 'Delete', danger: true, run: async () => { await store.followUps.remove(f.id); toast('Follow-up deleted'); } });
-  return sheet({ title: f ? 'Edit follow-up' : `Follow-up · ${store.displayName(c)}`, dataId: 'followup-sheet', actions: acts,
+  if (f) acts.unshift({ id: 'delete', label: 'Delete', danger: true, run: async () => { await store.followUps.remove(f.id); toast('To do deleted'); } });
+  return sheet({ title: f ? 'Edit to do' : `To do · ${store.displayName(c)}`, dataId: 'followup-sheet', actions: acts,
     body: [h('div', { class: 'field' }, h('label', {}, 'What to do'), text), h('div', { class: 'field' }, h('label', {}, 'When (optional)'), due)] });
 }
 

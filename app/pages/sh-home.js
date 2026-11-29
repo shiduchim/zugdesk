@@ -13,7 +13,7 @@ import { statusOf, statusLabel } from './singles-data.js';
 const T = {
   blocks: { todo: 'To do', glance: 'At a glance', notes: 'Notes', singles: 'My singles', history: 'History' },
   blockNote: {
-    todo: 'Your move, Waiting for them, and your follow-ups',
+    todo: 'Your move, Waiting for them, and your to dos',
     glance: 'A few numbers, and singles with nothing moving',
     notes: 'Pinned and latest notes',
     singles: 'Singles you are working on, one line each',
@@ -316,7 +316,7 @@ function drawBackup(el, SH, D) {
   const last = store.lastBackupAt();
   const days = last ? sd.daysSince(last) : null;
   const hasData = SH.idx.people.size > 0 || D.notes.length > 0 || D.contacts.length > 0;
-  if (!hasData || (days !== null && days < BACKUP_DAYS)) { el.replaceChildren(); return; }
+  if (!hasData || (days !== null && days < BACKUP_DAYS) || store.syncedRecently()) { el.replaceChildren(); return; }
   el.replaceChildren(h('div', { class: 'shh-backup', 'data-id': 'home.backup-reminder' },
     h('span', {}, days === null ? T.backupNever : T.backupOld(days)),
     h('button', { type: 'button', class: 'linkish', 'data-id': 'home.backup-now', onClick: () => import('./backup-sheet.js').then(m => m.exportSheet()) }, T.backupNow)));

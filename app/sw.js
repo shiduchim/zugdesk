@@ -5,7 +5,7 @@
 // Local testing (BUILD not filled in): asks the network first, so edits show at once.
 const BUILD = '__BUILD__';
 const DEV = BUILD === '__' + 'BUILD__';
-const CACHE = 'zugdesk-v39-' + BUILD;
+const CACHE = 'zugdesk-v40-' + BUILD;
 const SHELL = [
   './', './index.html', './manifest.webmanifest',
   './css/fonts.css', './css/tokens.css', './css/theme-dark.css', './css/base.css', './css/voice.css', './js/voice.js',
