@@ -30,9 +30,9 @@ function askPassword(existing, { title, run }) {
   const body = [
     h('p', { class: 'note' }, existing
       ? 'Type the sync password you chose on your other device.'
-      : 'Choose a sync password. It locks the file in your Drive, so only your devices can open it. Use the same one on every device. Write it down: a forgotten password cannot be recovered.'),
+      : 'Choose a sync password. It locks your records in Drive. Use the same one on every device. Write it down: it cannot be recovered.'),
     h('label', { class: 'field' }, h('span', { class: 'note' }, 'Sync password'), pw),
-    existing ? null : h('label', { class: 'field' }, h('span', { class: 'note' }, 'The same password again'), pw2),
+    existing ? null : h('label', { class: 'field' }, h('span', { class: 'note' }, 'Type it again'), pw2),
     h('label', { class: 'backup-check' }, show, h('span', {}, 'Show the password')),
     msg,
   ].filter(Boolean);
@@ -53,7 +53,7 @@ export async function devicesParts(toggle, { onRound } = {}) {
   const c = ds.getConfig();
   const pwBtn = h('button', { class: 'btn', type: 'button', 'data-id': 'settings.devices-password-btn', onClick: () => typePassword() }, 'Type the sync password');
   const clashBox = h('div', { class: 'devices-clashes', 'data-id': 'settings.devices-clashes' });
-  const sw = toggle('settings.online-switch', 'Online with my Google', 'Off by default. Phone and computer keep the same records by themselves, locked with your sync password.', c.on, (v) => v ? turnOn() : turnOff());
+  const sw = toggle('settings.online-switch', 'Online with my Google', 'Keeps phone and computer the same, locked with your sync password.', c.on, (v) => v ? turnOn() : turnOff());
   const swBox = sw.querySelector('input');
 
   async function typePassword() {
@@ -79,12 +79,12 @@ export async function devicesParts(toggle, { onRound } = {}) {
       const own = await store.ownRecordCount();
       if (own > 0) {
         const pick = await sheet({ title: 'This device has its own records', dataId: 'settings.devices-first', body: [
-          h('p', { class: 'note' }, 'They will be put together with your other device’s records (for a record on both, the copy changed last is kept). Making a backup file first is safer.')],
-          actions: [{ id: 'backup', label: 'Make a backup first', primary: true }, { id: 'go', label: 'Go on without' }] });
+          h('p', { class: 'note' }, 'They are joined with your other device’s records. If a record is on both, the newest is kept. A backup first is safer.')],
+          actions: [{ id: 'backup', label: 'Make a backup first', primary: true }, { id: 'go', label: 'Continue without' }] });
         if (!pick) return;
         if (pick === 'backup') { const made = await exportSheet(); if (!made) return; }
       } else if ([...await store.contacts.list(), ...await store.people.list()].some(r => r.demo)) {
-        if (await confirmDialog({ title: 'Take the demo out?', text: 'This device has only the demo. Take it out, so only your real records are here?', ok: 'Take it out', cancel: 'Keep it', dataId: 'settings.devices-demo-dialog' })) {
+        if (await confirmDialog({ title: 'Take the demo out?', text: 'This device has only demo records. Remove them first?', ok: 'Take it out', cancel: 'Keep it', dataId: 'settings.devices-demo-dialog' })) {
           await store.removeDemoData();
         }
       }
@@ -104,7 +104,7 @@ export async function devicesParts(toggle, { onRound } = {}) {
     clashBox.hidden = !list.length;
     if (!list.length) return;
     clashBox.append(
-      h('p', { class: 'note' }, `Changed on both devices (${list.length}). The copy changed last was kept. The other copy is here: Restore makes it the current one again.`),
+      h('p', { class: 'note' }, `Changed on both devices (${list.length}). The newest was kept. Restore brings back the other one.`),
       h('ul', { class: 'devices-clash-list' }, list.slice(0, 30).map(x => h('li', {},
         h('span', { class: 'grow' }, clashName(x), h('small', {}, ` · kept aside ${when(x.at)}`)),
         h('button', { class: 'btn', type: 'button', 'data-id': 'settings.devices-clash-restore', onClick: async () => {
@@ -127,7 +127,7 @@ export async function devicesParts(toggle, { onRound } = {}) {
   const joinBtn = h('button', { class: 'btn', type: 'button', 'data-id': 'settings.devices-join', onClick: join }, 'Join with a code');
   const more = h('details', { class: 'claude-text', 'data-id': 'settings.devices-more' },
     h('summary', {}, 'Forgot the password · forget it here'),
-    h('p', { class: 'note' }, 'Forgot the sync password: choose a new one here. The file starts again from this device’s records; on your other devices, type the new password when they ask (what they changed meanwhile is kept and sent).'),
+    h('p', { class: 'note' }, 'Forgot it? Choose a new one here. This device’s records become the starting point. Your other devices ask for the new password and keep their changes.'),
     h('button', { class: 'btn', type: 'button', 'data-id': 'settings.devices-start-over', onClick: startOver }, 'Choose a new password'),
     h('p', { class: 'note' }, 'Forget the password on this device: it stops syncing until the password is typed again.'),
     h('button', { class: 'btn', type: 'button', 'data-id': 'settings.devices-forget', onClick: async () => { await ds.forgetPassword(); toast('Password forgotten on this device'); } }, 'Forget the password here'));
@@ -138,9 +138,9 @@ export async function devicesParts(toggle, { onRound } = {}) {
     if (!ds.getConfig().on) { toast('Switch on “Online with my Google” here first, then add the other device.', 5000); return; }
     const box = h('textarea', { class: 'input devices-code', readonly: true, rows: 4, dir: 'ltr', 'data-id': 'settings.devices-code' }, code);
     await sheet({ title: 'Add another device', dataId: 'settings.devices-add-sheet', body: [
-      h('p', { class: 'note' }, 'Copy this code and open it on the other device: Settings → Online (my Google) → Join with a code. It will also ask for your sync password.'),
+      h('p', { class: 'note' }, 'Copy this code. On the other device: Settings → Online (my Google) → Join with a code. It also asks for your sync password.'),
       box,
-      h('p', { class: 'note', 'data-id': 'settings.devices-code-warn' }, 'Keep the code to yourself, like a key. On its own it cannot open your records (that needs the sync password), but it lets a device use your sheet.')],
+      h('p', { class: 'note', 'data-id': 'settings.devices-code-warn' }, 'Keep the code private, like a key. It cannot open your records without the sync password, but it lets a device use your sheet.')],
       actions: [{ id: 'copy', label: 'Copy the code', primary: true, run: async () => {
         try { await navigator.clipboard.writeText(code); toast('Code copied', 4000); }
         catch { box.select(); let ok = false; try { ok = document.execCommand('copy'); } catch {} toast(ok ? 'Code copied' : 'Select the code and copy it by hand.', 4000); }
@@ -156,13 +156,13 @@ export async function devicesParts(toggle, { onRound } = {}) {
       h('p', { class: 'note' }, 'Paste the code from your other device (there: Add another device → Copy the code).'), box, msg],
       actions: [{ id: 'go', label: 'Join', primary: true, run: () => {
         parsed = ds.readCode(box.value);
-        if (!parsed) { msg.textContent = 'This is not a whole connection code. Copy it again on the other device.'; return false; }
+        if (!parsed) { msg.textContent = 'The code is not complete. Copy it again on the other device.'; return false; }
         return 'go';
       } }] });
     if (r !== 'go' || !parsed) return;
     const sheetNow = (await import('../js/sync.js')).getConfig();
     if (sheetNow.address && (sheetNow.address !== parsed.address || sheetNow.key !== parsed.key)) {
-      if (!(await confirmDialog({ title: 'Use the other device’s sheet?', text: 'This device was connected to a sheet of its own. From now on it uses the same sheet as your other device.', ok: 'Use it', dataId: 'settings.devices-join-dialog' }))) return;
+      if (!(await confirmDialog({ title: 'Use the other device’s sheet?', text: 'This device had its own sheet. From now on it uses your other device’s sheet.', ok: 'Use it', dataId: 'settings.devices-join-dialog' }))) return;
     }
     ds.useCode(parsed);
     if (ds.getConfig().on) ds.switchOff();
