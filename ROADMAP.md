@@ -38,9 +38,9 @@ Home block looks: `spec/shadchan/home-options.html` (Home is made from blocks, d
 | S6 | Check everything at phone and computer sizes; locked backup file; decide the address; test round with 3–5 shadchanim | Opus | 🟡 app part done (13 Nov 2026); owner: address + test round (`spec/shadchan/test-round.md`) |
 | S7 | Phone and computer in step — by moving the backup file (owner: nothing online for now) | **Fable** | done |
 | S8a | Online copy in Google Sheets, phone → sheet (Single Mode). Plan: `spec/shadchan/build-notes.md` section 12 | Opus | done (needs the owner's phone test with a real sheet) |
-| S8b | Claude's changes come in with Sync (no copy and paste) | Opus | not started ("Build S8b from build-notes section 12") |
+| S8b | Claude's changes come in with Sync (no copy and paste), small form: Drive "ZugDesk inbox" → Home → Add all | Opus | done (29 Nov 2026, v0.11.0; "Add at once" and [Change] held; needs the owner's real round) |
 | S9a | Phone and computer in step automatically (locked file through the same script, Merge) | Opus | done (29 Nov 2026; needs the owner's real round: script v2 on the PC, then join the phone) |
-| S9b | Erase-forever fix, daily copies, Shadchan status | Opus | not started |
+| S9b | Erase-forever fix, daily copies, Shadchan status | Opus | done (29 Nov 2026, v0.11.0; "go back to yesterday" button left out) |
 | S9c | Files and voice notes in the sync (optional) | Opus | not started |
 
 ## Stage notes

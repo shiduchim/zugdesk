@@ -245,4 +245,5 @@
   --shh-max:760px;                 /* Shadchan Home: one column of blocks on a computer */
   --shh-stat-font:22px;            /* At a glance numbers */
   --shh-backup-bg:var(--warn-bg);  /* backup reminder line */
+  --inbox-bg:var(--info-bg);       /* Home: "Claude sent 2 updates" (S8b) */
 }

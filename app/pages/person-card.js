@@ -246,15 +246,15 @@ function offersTab(b) {
       theirs[0] ? interestView(theirs[0], 'theirs') : h('p', {}, 'No response reported yet.'),
       h('button', { type: 'button', class: 'btn small', 'data-id': 'person-card.their-response-btn', onClick: () => interestSheet('theirs') }, 'Record a reported response'),
       history(theirs.slice(1), 'theirs')),
-    sec('Formal offers and shidduchim', 'person-card.formal', null,
+    sec('Shidduch', 'person-card.formal', null,
       offersList.length
         ? offersList.map(o => formalRow(o, b))
-        : h('p', {}, 'No formal offer yet.'),
+        : h('p', {}, 'No shidduch yet.'),
       h('dl', { class: 'facts' },
         b.tries.length ? fact('Existing tries', String(b.tries.length)) : null,
         b.fus.filter(f => !f.done)[0] ? fact('Next step', b.fus.filter(f => !f.done).sort((a, c) => (a.dueAt || '9').localeCompare(c.dueAt || '9'))[0].text) : null),
       offersList.length ? null
-        : h('button', { type: 'button', class: 'btn small', 'data-id': 'person-card.start-offer', onClick: () => startOfferSheet(b) }, 'Start a formal offer')),
+        : h('button', { type: 'button', class: 'btn small', 'data-id': 'person-card.start-offer', onClick: () => startOfferSheet(b) }, 'Start a shidduch')),
     sec('Suggested by', 'person-card.suggested', null,
       suggestedBy(b)),
   ];
@@ -281,16 +281,16 @@ async function startOfferSheet(b) {
   const p = b.p;
   const linked = (p.contactIds || []).map(id => b.contactsById.get(id)).filter(Boolean);
   let contactId = p.senderContactId && linked.some(c => c.id === p.senderContactId) ? p.senderContactId : (linked[0]?.id || null);
-  const res = await sheet({ title: `Start a formal offer · ${store.personName(p)}`, dataId: 'start-offer-sheet',
+  const res = await sheet({ title: `Start a shidduch · ${store.personName(p)}`, dataId: 'start-offer-sheet',
     body: [h('p', {}, 'This creates one shidduch record for you and ', h('span', { dir: 'auto' }, store.personName(p)), '. Normally this happens by itself when you both say yes. It starts in Offers and moves to In Progress when the first date is set up.'),
       linked.length ? h('div', { class: 'field' }, h('label', {}, 'Shadchan (optional)'),
         bubbles({ options: linked.map(c => [c.id, store.displayName(c)]), selected: contactId ? [contactId] : [], multi: false, dataId: 'start-offer-sheet.shadchan', onChange: (v) => { contactId = v || null; } }))
         : h('p', { class: 'note' }, 'No shadchan is linked to this person yet. You can set one on the shidduch afterwards.'),
       h('p', { class: 'note' }, 'Your private interest and the reported response above stay as they are; they are separate from the formal answers.')],
-    actions: [{ id: 'start', label: 'Start offer', primary: true }] });
+    actions: [{ id: 'start', label: 'Start the shidduch', primary: true }] });
   if (res !== 'start') return;
   const o = await startOffer({ personId: p.id, contactId });
-  toast('Formal offer started');
+  toast('Shidduch started');
   navigate(`/shidduchim/${encodeURIComponent(o.id)}`);
 }
 

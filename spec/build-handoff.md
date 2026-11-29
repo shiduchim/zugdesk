@@ -108,19 +108,20 @@ Status: recorded for future phase. No second app-wide skin, no Game/Neon recreat
 ## Session handoff
 _Live notes for /handoff. Everything above this section is the fixed spec: do not edit it._
 
-_Last updated: 2026-11-29 (S9a built and set up; PR shiduchim/zugdesk#30 open)_
+_Last updated: 2026-11-29 (v0.11.0: S8b small, S9b, one Online section; PR shiduchim/zugdesk#30)_
 
 ### Done
-- S9a "Keep my devices the same" (v0.10.x): build-notes section 13, "What S9a added". Sync password minimum is 4 (owner request).
-- Owner set it up: PC script v2, PC switched on, phone joined with the code. PC then asked "Type the sync password" (red line); owner typed it and the PC started "Uploading" to the sheet (PC's "Send a copy to my sheet" is on).
-- Single Mode: "Delete this shidduch" on Open details (v0.10.1).
+- S9a set up on both devices; phone → PC confirmed by the owner. Home Sync button (v0.10.2). "Delete this shidduch" (v0.10.1).
+- v0.11.0 (after a Fable UX review, owner's choices): script v3 (Claude's inbox + 14 daily copies), ONE Settings section "Online (my Google)",
+  S8b small (Drive "ZugDesk inbox" → Home "Claude sent N updates" → Add all), S9b (erase fix, daily copies, Shadchan Mode status text),
+  Ideas "In a shidduch" rows have one small Update button, "Start a shidduch". Fake-web-app Playwright test passed (TESTS.md).
 
 ### In progress
-- Not yet confirmed by the owner: phone records now show on the PC, and a change goes both ways. If not, ask for screenshots of both devices' "Keep my devices the same" section.
-- Unknown why the PC lost its password key (maybe the owner tapped "Join with a code" on the PC). Watch for it happening again.
-- One sheet sender: suggested keeping the PC as sender and the phone's "Send a copy to my sheet" off.
+- Owner must update the script on the PC to v3 (Settings → Online (my Google) → Connection → Copy the script → paste → Manage deployments →
+  pencil → New version → allow the new permission). Without it: devices still sync, but Claude's updates and daily copies wait.
+- Owner must copy the new Claude instructions (format 4) into the Claude Project (Settings → Claude instructions).
+- Not yet confirmed: PC → phone; Claude on the phone making a file in "ZugDesk inbox" (the 5-minute check was skipped by the owner's choice).
 
 ### Next
-- Owner merges PR shiduchim/zugdesk#30 (S9a, 4-char password, delete shidduch).
-- Then check TESTS.md S8a / S9a phone lines on the real data.
-- Still open: S8b, S9b, S9c (only when the owner asks).
+- Owner merges PR shiduchim/zugdesk#30. Real round from TESTS.md (script v3 line).
+- Held until the owner asks: "Add at once", `[Change]`, S9c. Other Fable ideas not chosen: Home quick wins, shorter Add Person, new-user setup.

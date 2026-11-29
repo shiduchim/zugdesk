@@ -10,6 +10,9 @@ import { COLUMNS, TABS, toRow, call, chunks, SyncError } from './sync-sheets.js'
 export const SCRIPT_VERSION = 1; // the version in app/sync/zugdesk-sheet.gs this app expects
 export const AVAILABLE = !isShadchan;
 const AFTER_CHANGE_MS = 30000;
+// With "Keep my devices the same" on, both devices hold the same records: either may send the sheet, and the sheet is
+// sent only right after a device round (so a device never sends before it took the other device's changes).
+function devOn() { try { return !!JSON.parse(localStorage.getItem(store.DEVSYNC_KEY) || '{}').on; } catch { return false; } }
 const BACK_TO_FRONT_MS = 5 * 60000;
 
 // ---------- settings (own localStorage entry; never inside a backup file) ----------
@@ -26,7 +29,7 @@ export function setConfig(patch) {
 const hex = (n) => [...crypto.getRandomValues(new Uint8Array(n))].map(b => b.toString(16).padStart(2, '0')).join('');
 export function ensureKey() { const c = getConfig(); return c.key || setConfig({ key: hex(32) }).key; }
 export function newKey() { return setConfig({ key: hex(32) }).key; }
-function deviceId() { const c = getConfig(); return c.device || setConfig({ device: 'dev_' + hex(8) }).device; }
+export function deviceId() { const c = getConfig(); return c.device || setConfig({ device: 'dev_' + hex(8) }).device; }
 
 // "Copy the script": the repo file with this phone's key put in.
 export async function scriptText() {
@@ -89,7 +92,7 @@ async function syncOnce(opts = {}) {
   const tabs = opts.tabs && opts.tabs.length ? TABS.filter(t => opts.tabs.includes(t)) : TABS;
   const st = await call(c.address, key, 'state', { tabs });
   if ((st.version || 0) < SCRIPT_VERSION) return { ok: false, text: MESSAGES.old };
-  if (st.lastDevice && st.lastDevice !== device && !opts.allowOther) {
+  if (st.lastDevice && st.lastDevice !== device && !opts.allowOther && !devOn()) {
     return { question: { kind: 'other', text: 'Another device is sending to this sheet. Send this phone’s records and make it the one that sends?' } };
   }
   const { all, names } = await buildRows();
@@ -141,7 +144,7 @@ export function syncNow(opts = {}) {
     catch (e) { r = { ok: false, text: errorText(e), code: e && e.code }; }
     busy = false; progress = '';
     if (r.question) setConfig({ question: r.question });
-    else if (r.ok) setConfig({ lastAt: store.now(), error: '', question: null, note: '' });
+    else if (r.ok) { setConfig({ lastAt: store.now(), error: '', question: null, note: '' }); if (!opts.noInbox) checkInbox(); }
     else if (r.text) setConfig({ error: r.text });
     else tell();
     return r;
@@ -165,8 +168,9 @@ export function start({ notify = null } = {}) {
     if (s.error && s.error !== shown && s.error !== MESSAGES.offline && s.error !== MESSAGES.busy && notify) notify('Online copy: ' + s.error);
     shown = s.error;
   });
-  const on = () => getConfig().on && !!getConfig().address;
+  const on = () => getConfig().on && !!getConfig().address && !devOn(); // with devices kept the same, devsync starts it
   if (on()) setTimeout(() => syncNow(), 3000); // when the app opens
+  if (!devOn() && getConfig().address) setTimeout(() => checkInbox(), 4000);
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState !== 'visible' || !on()) return;
     const last = getConfig().lastAt;
@@ -174,9 +178,10 @@ export function start({ notify = null } = {}) {
   });
   window.addEventListener('online', () => { if (on() && getConfig().error === MESSAGES.offline) syncNow(); });
   store.subscribe((ch) => {
-    if (!ch || ch.store === 'prefs' || !on()) return;
+    if (!ch || ch.store === 'prefs' || !getConfig().on) return;
     if (ch.store === '*' || !TABS.includes(ch.store)) { if (ch.store === '*') dirty.add('*'); else return; }
     else dirty.add(ch.store);
+    if (!on()) return; // devices kept the same: sent after the next device round
     clearTimeout(timer);
     timer = setTimeout(() => {
       const tabs = dirty.has('*') ? null : [...dirty];
@@ -184,4 +189,22 @@ export function start({ notify = null } = {}) {
       syncNow({ tabs });
     }, AFTER_CHANGE_MS);
   });
+}
+
+// Claude's updates (S8b): one small question to the script; never stops a Sync.
+export function checkInbox() {
+  if (!AVAILABLE) return Promise.resolve({ ok: false });
+  return import('./inbox.js').then(m => m.check()).catch(e => { console.error(e); return { ok: false }; });
+}
+
+// Called by devsync after each good round (devices kept the same): send the sheet if something changed, then the inbox.
+export async function afterDeviceRound(r = {}) {
+  if (!AVAILABLE) return;
+  const c = getConfig();
+  if (c.on && c.address && (dirty.size || (r.pulled && r.pulled.total) || !c.lastAt)) {
+    const tabs = dirty.has('*') || (r.pulled && r.pulled.total) || !c.lastAt ? null : [...dirty];
+    dirty = new Set();
+    await syncNow({ tabs, noInbox: true });
+  }
+  if (c.address) await checkInbox();
 }

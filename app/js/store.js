@@ -12,7 +12,7 @@ import { makeDemoContacts, makeDemoActivity, makeDemoPeople, makeDemoShidduchim,
 const DB = isShadchan ? SHADCHAN_DB : SINGLE_DB;
 const { idb } = DB;
 export const SCHEMA_VERSION = DB.version;
-export const APP_VERSION = '0.10.1'; // raise the last number with each batch of changes, so Settings shows whether the phone has the update
+export const APP_VERSION = '0.11.0'; // raise the last number with each batch of changes, so Settings shows whether the phone has the update
 export const STAGE = isShadchan ? 'S6' : 8; // last finished stage of this mode (shown in Settings → About)
 
 const listeners = new Set();
@@ -478,6 +478,7 @@ async function loadInto(db, data, mode, noFiles, since = null) {
   // Merge: what was erased for good on either side stays erased (an older backup never brings it back).
   const erasedRow = (rows) => (Array.isArray(rows) ? rows : []).find(r => r && r.id === 'erased')?.value || {};
   const erased = mode === 'replace' ? null : { ...erasedRow(data.meta) };
+  const written = new Set();
   if (erased) for (const [k, at] of Object.entries((await db.idb.get('meta', 'erased'))?.value || {})) if (!erased[k] || erased[k] < at) erased[k] = at;
   await db.tx(names, 'readwrite', (s) => {
     for (const name of names) {
@@ -493,7 +494,20 @@ async function loadInto(db, data, mode, noFiles, since = null) {
         if (both) stats.clashes.push({ store: name, lost: mine, kept: r });
         if (!mine && erased && (erased[name + ':' + r.id] || '') >= (r.updatedAt || '')) continue; // erased here after this copy was made
         if (name !== 'meta' && (!mine || (mine.updatedAt || '') !== (r.updatedAt || ''))) stats.changed++;
-        s[name].put(r); stats.total++;
+        s[name].put(r); stats.total++; written.add(name + ':' + r.id);
+      }
+    }
+    // Erased for good on the other device, still here and not changed here since (S9b): move it to Recently deleted.
+    // Its time stays as it was, so the other device never takes it back; Restore gives it a new time.
+    if (erased && mode !== 'replace') {
+      const t = now(), batch = 'del_erased_' + t;
+      for (const name of names) {
+        if (name === 'meta' || !here[name]) continue;
+        for (const mine of here[name].values()) {
+          const k = name + ':' + mine.id;
+          if (mine.deletedAt || written.has(k) || !erased[k] || erased[k] <= (mine.updatedAt || '')) continue;
+          s[name].put({ ...mine, deletedAt: t, deletedBatch: batch }); stats.changed++;
+        }
       }
     }
     if (erased && Object.keys(erased).length) s.meta.put({ id: 'erased', value: erased, updatedAt: now() });
