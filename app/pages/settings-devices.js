@@ -44,7 +44,7 @@ function askPassword(existing, { title, run }) {
   ].filter(Boolean);
   setTimeout(() => pw.focus(), 50);
   return sheet({ title, dataId: 'settings.devices-pw-sheet', body, actions: [{ id: 'ok', label: 'OK', primary: true, run: async () => {
-    if (pw.value.length < 6) { msg.textContent = 'At least 6 characters.'; return false; }
+    if (pw.value.length < 4) { msg.textContent = 'At least 4 characters.'; return false; }
     if (!existing && pw.value !== pw2.value) { msg.textContent = 'The two passwords are not the same.'; return false; }
     msg.textContent = 'Checking…';
     const r = await run(pw.value);
