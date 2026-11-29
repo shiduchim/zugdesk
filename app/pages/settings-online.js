@@ -91,7 +91,7 @@ export async function onlineSection(fold, toggle) {
       const r = await ds.syncNow({ noAfter: true });
       if (!r.ok) { if (r.text) toast(r.text, 6000); return; }
       const got = r.pulled ? r.pulled.total : 0;
-      said.push(got ? `In step: ${got} records came in` : 'In step');
+      said.push(got ? `Up to date: ${got} records came in` : 'Up to date');
     }
     if (sheetOn) {
       const r = await sheetRound();
@@ -107,7 +107,7 @@ export async function onlineSection(fold, toggle) {
   function report(r, first) {
     if (r && r.ok) {
       const got = r.pulled ? r.pulled.total : 0;
-      toast(first ? (got ? `Joined: ${got} records came in from your other device.` : 'On. Your records are in your Drive, locked.') : got ? `In step: ${got} records came in.` : 'In step.', 5000);
+      toast(first ? (got ? `Joined: ${got} records came in from your other device.` : 'On. Your records are in your Drive, locked.') : got ? `Up to date: ${got} records came in.` : 'Up to date.', 5000);
     } else if (r && r.text) toast(r.text, 6000);
   }
 
@@ -121,7 +121,7 @@ export async function onlineSection(fold, toggle) {
     else if (!d.on && !sheetOn) text = ds.connected() ? 'Off. Nothing leaves this device.' : 'Off. Not connected yet: see “How to set it up (once)”.';
     else {
       const bits = [];
-      if (d.on) bits.push(d.lastAt ? `Devices in step ${at(d.lastAt)}` : 'Devices: not in step yet');
+      if (d.on) bits.push(d.lastAt ? `Devices up to date ${at(d.lastAt)}` : 'Devices: not synced yet');
       if (sheetOn) bits.push(s.lastAt ? `Copy for Claude sent ${at(s.lastAt)}` : 'Copy for Claude: not sent yet');
       text = 'On. ' + bits.join(' · ') + '.';
     }
@@ -137,6 +137,9 @@ export async function onlineSection(fold, toggle) {
         h('button', { class: 'btn', type: 'button', 'data-id': 'settings.online-question-yes', onClick: () => sheetRound({ allowOther: true, allowBig: big }) }, big ? 'Make it match' : 'Send from this device'),
         h('button', { class: 'btn', type: 'button', 'data-id': 'settings.online-question-no', onClick: () => sync.setConfig({ question: null, on: false, note: 'Copy for Claude switched off. Nothing was sent.' }) }, 'No, switch it off')));
     }
+    // Join is for a device that is not on yet; Add another device is for one that is (.btn's display beats hidden).
+    parts.joinBtn.style.display = d.on ? 'none' : '';
+    parts.addBtn.style.display = d.on ? '' : 'none';
     if (IB) {
       const n = IB.pending().length;
       inboxLine.textContent = IB.scriptOld()
@@ -158,10 +161,11 @@ export async function onlineSection(fold, toggle) {
     claudeCopy,
     h('div', { class: 'btn-row' },
       h('button', { class: 'btn', type: 'button', 'data-id': 'settings.online-sync', onClick: syncAll }, 'Sync now'),
-      parts.addBtn, parts.joinBtn),
+      parts.joinBtn),
     statusLine, errorLine, question, parts.pwBtn, parts.clashBox,
     IB ? inboxLine : null,
     h('p', { class: 'note', 'data-id': 'settings.online-privacy' }, 'Privacy: the device file is locked with your sync password. The sheet and “ZugDesk for Claude” are not locked and hold other people’s details: never share them or turn on “Anyone with the link”.'),
+    h('div', { class: 'btn-row' }, parts.addBtn),
     h('details', { class: 'claude-text', 'data-id': 'settings.online-steps', open: !connected || null },
       h('summary', {}, 'How to set it up (once)'),
       h('ol', { class: 'online-steps' }, STEPS.map(s => h('li', {}, s)))),

@@ -70,7 +70,8 @@ async function draw() {
         h('div', { class: 'avatar', html: icon('file') }),
         h('a', { class: 'row-main', href: `#/people/new/from/${encodeURIComponent(s.id)}`, 'data-id': 'people.later-open' },
           h('div', { class: 'row-title', dir: 'auto' }, firstLine(s.text) || 'Attached file'),
-          h('div', { class: 'row-sub', dir: 'auto' }, [s.sender ? 'from ' + s.sender : 'sender not recorded', dateOnly(s.receivedAt || s.createdAt)].join(' · '))),
+          h('div', { class: 'row-sub', dir: 'auto' }, [s.sender ? 'from ' + s.sender : '', dateOnly(s.receivedAt || s.createdAt)].filter(Boolean).join(' · '))),
+        h('a', { class: 'btn small', href: `#/people/new/from/${encodeURIComponent(s.id)}`, 'data-id': 'people.later-make' }, 'Make a person'),
         h('button', { type: 'button', class: 'linkish danger-text', 'data-id': 'people.later-delete', onClick: async () => {
           if (!(await confirmDialog({ title: 'Delete this saved original?', text: 'The text and any files kept with it are removed from this phone.', ok: 'Delete', danger: true, dataId: 'people.later-dialog' }))) return;
           for (const a of (await store.attachments.list()).filter(a => a.sourceId === s.id)) await store.attachments.remove(a.id);

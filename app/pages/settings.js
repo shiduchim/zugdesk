@@ -39,6 +39,8 @@ export async function render(root) {
     h('span', {}, label, h('small', {}, hint)));
 
   const online = await onlineSection(fold, toggle);
+  let devOn = false; // "Online with my Google" on: no need to explain moving a backup file by hand
+  try { devOn = !!JSON.parse(localStorage.getItem(store.DEVSYNC_KEY) || '{}').on; } catch {}
   if (!live()) return;
 
   const fileInput = h('input', { type: 'file', accept: 'application/json,.json', 'data-id': 'settings.import-file', onChange: async (e) => { const f = e.target.files[0]; e.target.value = ''; await importBackup(f); } });
@@ -54,7 +56,7 @@ export async function render(root) {
 
     section('Backup', 'settings.backup',
       h('p', { class: 'note' }, 'Everything is only on this device. Export saves one locked file (both modes) to keep or move. A forgotten password cannot be recovered.'),
-      h('p', { class: 'note', 'data-id': 'settings.in-step' }, 'To move by hand: Export backup here, send yourself the file, then Import backup on the other device and choose Merge. The newest change wins.'),
+      devOn ? null : h('p', { class: 'note', 'data-id': 'settings.in-step' }, 'To move by hand: Export backup here, send yourself the file, then Import backup on the other device and choose Merge. The newest change wins.'),
       h('p', { class: 'note', 'data-id': 'settings.last-backup' }, lastBackup ? `Last backup: ${store.formatDate(lastBackup)}.` : 'No backup yet.'),
       h('div', { class: 'btn-row' },
         h('button', { class: 'btn', 'data-id': 'settings.export-btn', onClick: async () => {
@@ -87,23 +89,6 @@ export async function render(root) {
         h('select', { class: 'input', onChange: (e) => { store.setPref('contactsSort', e.target.value); toast('Sort saved'); } },
           SORTS.map(([v, l]) => h('option', { value: v, selected: prefs.contactsSort === v || null }, l))))),
 
-    section('Demo data', 'settings.demo',
-      h('p', { class: 'note', 'data-id': 'settings.demo-count' }, isShadchan
-        ? (demoCount ? `${demoCount} demo singles, ${ownCount} of your own. Removing the demo never touches yours.`
-          : 'Try the app with 60 made-up singles (30 guys, 30 girls). Remove them any time; yours stay.')
-        : (demoCount ? `${demoCount} demo contacts, ${ownCount} of your own. Removing the demo never touches yours.`
-          : 'Try the app with 200 made-up shadchanim, ideas and shidduchim. Remove them any time; yours stay.')),
-      h('div', { class: 'btn-row' },
-        h('button', { class: 'btn', 'data-id': 'settings.load-demo-btn', disabled: demoCount >= demoFull || null, onClick: async () => {
-          const added = await store.loadFullDemo();
-          toast(added ? `Demo loaded: ${added} ${isShadchan ? 'singles' : 'contacts'}` : 'The demo is already loaded');
-        } }, `Try the demo (${demoFull} ${isShadchan ? 'singles' : 'contacts'})`),
-        demoCount ? h('button', { class: 'btn danger', 'data-id': 'settings.remove-demo-btn', onClick: async () => {
-          if (await confirmDialog({ title: 'Remove all demo data?', text: `Removes the ${demoCount} demo ${isShadchan ? 'singles' : 'contacts'} and their records. Yours stay.`, ok: 'Remove demo data', danger: true, dataId: 'settings.remove-demo-dialog' })) {
-            const n = await store.removeDemoData(); toast(`Removed ${n} demo records`);
-          }
-        } }, h('span', { html: icon('trash') }).firstChild, 'Remove all demo data') : null)),
-
     isShadchan ? section('Home', 'settings.home',
       h('p', { class: 'note' }, 'Choose what shows on Home, and the order.'),
       h('button', { class: 'btn', type: 'button', 'data-id': 'settings.edit-home-btn', onClick: () => import('./sh-home.js').then(m => m.editHome()) }, 'Edit Home')) : null,
@@ -113,16 +98,6 @@ export async function render(root) {
         ? `${deleted.length} deleted. You can put ${deleted.length === 1 ? 'it' : 'them'} back within ${store.KEEP_DELETED_DAYS} days.`
         : `Empty. Deleted things can be put back within ${store.KEEP_DELETED_DAYS} days.`),
       h('a', { class: 'btn', href: '#/deleted', 'data-id': 'settings.deleted-btn' }, h('span', { html: icon('trash') }).firstChild, 'Open Recently deleted')),
-
-    section('Reset', 'settings.reset',
-      h('p', { class: 'note' }, 'Deletes everything on this phone, in both modes. Export a backup first to keep anything.'),
-      h('button', { class: 'btn danger', 'data-id': 'settings.reset-btn', onClick: async () => {
-        if (await confirmDialog({ title: 'Reset everything?', text: 'Everything on this phone is deleted, in both modes. This cannot be undone.', ok: 'Reset everything', danger: true, dataId: 'settings.reset-dialog' })) {
-          await store.resetAll({ reseed: true }); location.hash = '#/home';
-          try { localStorage.removeItem('zugdesk.homeDrafts'); localStorage.removeItem('zugdesk.homeDrafts.shadchan'); } catch {}
-          location.reload(); // start clean in the same mode (labels, theme and drafts in memory go too)
-        }
-      } }, 'Reset everything')),
 
     fold('Help Claude edit the app', 'settings.labels',
       toggle('settings.show-labels', 'Show labels', 'Shows each element’s name. Tap one to copy it for your request (e.g. “contacts.add-btn bigger”).',
@@ -141,6 +116,23 @@ export async function render(root) {
     fold('Install on phone', 'settings.install',
       h('p', { class: 'note' }, 'iPhone: Safari → Share → “Add to Home Screen”. Android: Chrome menu → “Install app” or “Add to Home screen”. Then it works offline.')),
 
+    fold('Demo data', 'settings.demo',
+      h('p', { class: 'note', 'data-id': 'settings.demo-count' }, isShadchan
+        ? (demoCount ? `${demoCount} demo singles, ${ownCount} of your own. Removing the demo never touches yours.`
+          : 'Try the app with 60 made-up singles (30 guys, 30 girls). Remove them any time; yours stay.')
+        : (demoCount ? `${demoCount} demo contacts, ${ownCount} of your own. Removing the demo never touches yours.`
+          : 'Try the app with 200 made-up shadchanim, ideas and shidduchim. Remove them any time; yours stay.')),
+      h('div', { class: 'btn-row' },
+        h('button', { class: 'btn', 'data-id': 'settings.load-demo-btn', disabled: demoCount >= demoFull || null, onClick: async () => {
+          const added = await store.loadFullDemo();
+          toast(added ? `Demo loaded: ${added} ${isShadchan ? 'singles' : 'contacts'}` : 'The demo is already loaded');
+        } }, `Try the demo (${demoFull} ${isShadchan ? 'singles' : 'contacts'})`),
+        demoCount ? h('button', { class: 'btn danger', 'data-id': 'settings.remove-demo-btn', onClick: async () => {
+          if (await confirmDialog({ title: 'Remove all demo data?', text: `Removes the ${demoCount} demo ${isShadchan ? 'singles' : 'contacts'} and their records. Yours stay.`, ok: 'Remove demo data', danger: true, dataId: 'settings.remove-demo-dialog' })) {
+            const n = await store.removeDemoData(); toast(`Removed ${n} demo records`);
+          }
+        } }, h('span', { html: icon('trash') }).firstChild, 'Remove all demo data') : null)),
+
     fold('About', 'settings.about',
       h('dl', { class: 'facts about' },
         fact('App', `ZugDesk v${store.APP_VERSION} · Stage ${store.STAGE}`),
@@ -149,6 +141,16 @@ export async function render(root) {
         fact('Records', Object.entries(c).filter(([, n]) => n > 0).map(([k, n]) => `${k} ${n}`).join(' · ') || 'none'),
         fact('Storage', typeof indexedDB !== 'undefined' ? 'IndexedDB on this device' : 'unavailable'),
         fact('Offline', 'serviceWorker' in navigator ? (navigator.serviceWorker.controller ? 'ready' : 'installing…') : 'not supported'))),
+
+    fold('Reset everything', 'settings.reset',
+      h('p', { class: 'note' }, 'Deletes everything on this phone, in both modes. Export a backup first to keep anything.'),
+      h('button', { class: 'btn danger', 'data-id': 'settings.reset-btn', onClick: async () => {
+        if (await confirmDialog({ title: 'Reset everything?', text: 'Everything on this phone is deleted, in both modes. This cannot be undone.', ok: 'Reset everything', danger: true, dataId: 'settings.reset-dialog' })) {
+          await store.resetAll({ reseed: true }); location.hash = '#/home';
+          try { localStorage.removeItem('zugdesk.homeDrafts'); localStorage.removeItem('zugdesk.homeDrafts.shadchan'); } catch {}
+          location.reload(); // start clean in the same mode (labels, theme and drafts in memory go too)
+        }
+      } }, 'Reset everything')),
   ].filter(Boolean));
 
   unsub = store.subscribe((ch) => {

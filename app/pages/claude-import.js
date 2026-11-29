@@ -457,7 +457,7 @@ function cardEl(c, i, m, draw, relabel, total) {
         field('Time', c, 'time', 'bulk.todo-time', null, { type: 'time', dir: 'ltr', class: 'input bulk-time' })));
     if (c.whenWords) wrap.append(h('p', { class: 'note', dir: 'auto' }, `You wrote: “${c.whenWords}”`));
     if (c.whenRaw) wrap.append(h('p', { class: 'note bulk-need', dir: 'auto' }, `Claude wrote “${c.whenRaw}”. Choose the date, or leave it empty.`));
-    wrap.append(h('p', { class: 'note' }, 'Saved as a Follow Up on Home' + (c.pair.length ? ', for ' + c.pair.join(' and ') : '') + '.'));
+    wrap.append(h('p', { class: 'note' }, 'Saved as a to do on Home' + (c.pair.length ? ', for ' + c.pair.join(' and ') : '') + '.'));
   } else if (c.matches) {
     const cand = c.matches.find(x => x.id === c.target);
     const said = cand ? c.body : c.text;
@@ -695,7 +695,7 @@ async function saveAll(m, text) {
   const { note, entry } = await createNote({ title: 'From Claude · ' + store.formatDate(t), text, contactIds: [...allC], personIds: [...allP] });
   made.notes.push(note.id); made.events.push(entry.id);
   for (const { c, pIds, cIds } of todos) {
-    let text = c.text.trim() || 'Follow up';
+    let text = c.text.trim() || 'To do';
     if (c.time && !text.includes(c.time)) text += ' · at ' + c.time;
     const fu = await store.followUps.save({ noteId: note.id, contactId: cIds[0] || null, personId: pIds[0] || null, kind: 'task',
       text, dueAt: /^\d{4}-\d{2}-\d{2}$/.test(c.due || '') ? c.due : null, done: false, importBatch: batch });

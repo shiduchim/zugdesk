@@ -20,7 +20,7 @@ const NR = () => h('span', { class: 'muted' }, 'Not recorded');
 // Shadchan Mode (spec/shadchan/design.md 6.2): Profile · Short versions · Shidduchim · Notes. The tab key stays 'offers' so links keep working.
 // Short versions: the pasted original word for word, and texts the shadchan writes (Send offers them all).
 const TABS = isShadchan ? [['profile', 'Profile'], ['short', 'Short versions'], ['offers', 'Shidduchim'], ['notes', 'Notes']]
-  : [['profile', 'Profile'], ['short', 'Short versions'], ['offers', 'Offers'], ['notes', 'Notes']];
+  : [['profile', 'Profile'], ['short', 'Short versions'], ['offers', 'Shidduch'], ['notes', 'Notes']];
 export const MY_INTEREST = ['Interested', 'Want to learn more', 'Not sure yet', 'Not interested'];
 export const THEIR_RESPONSE = ['Yes, interested', 'Checking availability', 'Thinking about it', 'Not available now', 'No', 'Not asked yet'];
 const TYPE_OPTS = store.EVENT_TYPES.map(([v, l]) => [v || '_unknown', l]);
@@ -214,7 +214,7 @@ async function deletePerson(b) {
       { label: 'Open', run: () => navigate(`/shidduchim/${encodeURIComponent(openSh.o.id)}`) });
     return;
   }
-  if (!(await confirmDialog({ title: `Delete ${store.personName(p)}?`, text: 'Removes the person, their originals, attachments, interest records and follow-ups from this phone. Conversation entries also linked to a contact stay with that contact. ' + (sh.length ? `Also removes ${sh.length === 1 ? '1 idea or finished shidduch' : sh.length + ' ideas and finished shidduchim'} with ${pron(p).him}. ` : '') + (store.SOFT_DELETE ? 'You can put it back for 30 days from Settings → Recently deleted.' : 'This cannot be undone.'), ok: 'Delete', danger: true, dataId: 'person-card.delete-dialog' }))) return;
+  if (!(await confirmDialog({ title: `Delete ${store.personName(p)}?`, text: 'Removes the person, their originals, attachments, interest records and to dos from this phone. Conversation entries also linked to a contact stay with that contact. ' + (sh.length ? `Also removes ${sh.length === 1 ? '1 idea or finished shidduch' : sh.length + ' ideas and finished shidduchim'} with ${pron(p).him}. ` : '') + (store.SOFT_DELETE ? 'You can put it back for 30 days from Settings → Recently deleted.' : 'This cannot be undone.'), ok: 'Delete', danger: true, dataId: 'person-card.delete-dialog' }))) return;
   await store.asOne(async () => { // one deletion: Shadchan Mode can restore it whole from Recently deleted
     for (const m of sh) await removeShidduch(m);
     for (const s of b.srcs) await store.sources.remove(s.id);
@@ -382,8 +382,8 @@ function notesTab(b) {
         } }, 'Save note'))),
     sec('Private notes and conversations', 'person-card.notes', null,
       evs.length ? h('ol', { class: 'timeline' }, evs.map(e => eventItem(e, b))) : h('p', { class: 'note' }, 'Nothing recorded yet.')),
-    sec('Follow-ups', 'person-card.followups', null,
-      open.length ? open.map(f => fuRow(f, b)) : h('p', { class: 'note' }, 'No open follow-ups.'),
+    sec('To dos', 'person-card.followups', null,
+      open.length ? open.map(f => fuRow(f, b)) : h('p', { class: 'note' }, 'No open to dos.'),
       done.length ? h('details', { class: 'pc-history', 'data-id': 'person-card.followups-done' }, h('summary', {}, `Done · ${done.length}`), done.map(f => fuRow(f, b))) : null,
       h('button', { type: 'button', class: 'btn small', 'data-id': 'person-card.add-followup', onClick: () => followUpSheet() }, ico('clock'), 'Add a follow-up')),
   ];
@@ -437,12 +437,12 @@ async function followUpSheet(f = null) {
   const due = h('input', { class: 'input', type: 'date', value: f?.dueAt || '', 'data-id': 'followup-sheet.due' });
   const linked = (p.contactIds || []).map(id => B.contactsById.get(id)).filter(Boolean);
   const acts = [{ id: 'save', label: 'Save', primary: true, run: async () => {
-    await store.followUps.save({ ...(f || {}), personId: p.id, contactId, text: text.value.trim() || 'Follow up', dueAt: due.value || null, done: f?.done || false });
-    toast(contactId ? 'Follow-up saved — also on the contact' : 'Follow-up saved');
+    await store.followUps.save({ ...(f || {}), personId: p.id, contactId, text: text.value.trim() || 'To do', dueAt: due.value || null, done: f?.done || false });
+    toast(contactId ? 'To do saved — also on the contact' : 'To do saved');
   } }];
-  if (f) acts.unshift({ id: 'delete', label: 'Delete', danger: true, run: async () => { await store.followUps.remove(f.id); toast('Follow-up deleted'); } });
+  if (f) acts.unshift({ id: 'delete', label: 'Delete', danger: true, run: async () => { await store.followUps.remove(f.id); toast('To do deleted'); } });
   setTimeout(() => text.focus(), 50);
-  await sheet({ title: f ? 'Edit follow-up' : `Follow-up · ${store.personName(p)}`, dataId: 'followup-sheet', actions: acts,
+  await sheet({ title: f ? 'Edit to do' : `To do · ${store.personName(p)}`, dataId: 'followup-sheet', actions: acts,
     body: [h('div', { class: 'field' }, h('label', {}, 'What to do'), text),
       h('div', { class: 'field' }, h('label', {}, 'When (optional)'), due),
       linked.length ? h('div', { class: 'field' }, h('label', {}, 'With (optional)'), bubbles({ options: linked.map(c => [c.id, store.displayName(c)]), selected: contactId ? [contactId] : [], multi: false, dataId: 'followup-sheet.contact', onChange: (v) => { contactId = v || null; } })) : null] });

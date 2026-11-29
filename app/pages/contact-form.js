@@ -8,7 +8,7 @@ import { S, findContactDuplicate } from './contacts-data.js';
 import { isShadchan } from '../js/mode.js';
 
 const TITLES = ['Mrs.', 'Rabbi', 'Rebbetzin', 'Mr.', 'Dr.'];
-const STATUS = [['waiting', 'Waiting'], ['follow-up', 'Follow-up'], ['active', 'Active']];
+const STATUS = [['waiting', 'Waiting'], ['follow-up', 'To do'], ['active', 'Active']];
 const METHODS = ['WhatsApp', 'Phone call', 'Email', 'Text message'];
 const FAMILIARITY = ['Never spoke', 'Talked by phone', 'Met in person', 'Know personally', 'Would recommend'];
 const ROLE_LABEL = { shadchan: 'Shadchan', reference: 'Reference', friend: 'Friend', family: 'Family', helper: 'Helper', parent: 'Parent', rav: 'Rav', other: 'Other' };
@@ -234,7 +234,7 @@ async function manageChoices(choices, onSave) {
 export async function deleteContact(c) {
 const id = c.id;
 const existingAtts = await store.attachments.byIndex('contactId', id);
-  if (!(await confirmDialog({ title: 'Delete this contact?', text: `${store.displayName(c)} will be removed from this phone, with their follow-ups and attachments. Conversation entries linked to someone else stay for them. ${store.SOFT_DELETE ? 'You can put it back for 30 days from Settings → Recently deleted.' : 'This cannot be undone.'}`, ok: 'Delete', danger: true, dataId: 'shadchan.delete-dialog' }))) return;
+  if (!(await confirmDialog({ title: 'Delete this contact?', text: `${store.displayName(c)} will be removed from this phone, with their to dos and attachments. Conversation entries linked to someone else stay for them. ${store.SOFT_DELETE ? 'You can put it back for 30 days from Settings → Recently deleted.' : 'This cannot be undone.'}`, ok: 'Delete', danger: true, dataId: 'shadchan.delete-dialog' }))) return;
   await store.asOne(async () => { // one deletion: Shadchan Mode can restore it whole from Recently deleted
     for (const f of await store.followUps.byIndex('contactId', id)) await store.followUps.remove(f.id);
     for (const a of existingAtts) await store.attachments.remove(a.id);
