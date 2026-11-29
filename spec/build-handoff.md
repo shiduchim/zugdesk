@@ -108,19 +108,19 @@ Status: recorded for future phase. No second app-wide skin, no Game/Neon recreat
 ## Session handoff
 _Live notes for /handoff. Everything above this section is the fixed spec: do not edit it._
 
-_Last updated: 2026-11-29 (S9a built)_
+_Last updated: 2026-11-29 (S9a built and set up; PR shiduchim/zugdesk#30 open)_
 
 ### Done
-- S8a online copy in Google Sheets (v0.9.9), merged in PR shiduchim/zugdesk#29. Owner's sheet "zugdesk eliyahu" is set up from the **PC** (PC key).
-  Tip that worked: Apps Script fails with several Google accounts signed in (authuser) → do it in an Incognito window.
-- S9a "Keep my devices the same" (v0.10.0): build-notes section 13, "What S9a added". Tested with a fake web app only.
+- S9a "Keep my devices the same" (v0.10.x): build-notes section 13, "What S9a added". Sync password minimum is 4 (owner request).
+- Owner set it up: PC script v2, PC switched on, phone joined with the code. PC then asked "Type the sync password" (red line); owner typed it and the PC started "Uploading" to the sheet (PC's "Send a copy to my sheet" is on).
+- Single Mode: "Delete this shidduch" on Open details (v0.10.1).
 
 ### In progress
-- Nothing half-built. The phone (real data) is not connected yet.
+- Not yet confirmed by the owner: phone records now show on the PC, and a change goes both ways. If not, ask for screenshots of both devices' "Keep my devices the same" section.
+- Unknown why the PC lost its password key (maybe the owner tapped "Join with a code" on the PC). Watch for it happening again.
+- One sheet sender: suggested keeping the PC as sender and the phone's "Send a copy to my sheet" off.
 
-### Next (owner, step by step)
-1. PC: Settings → Online copy → Copy the script → paste over the old text in Apps Script (Incognito) → save → Deploy → Manage deployments → pencil → Version: New version → Deploy.
-2. PC: Settings → Keep my devices the same → switch on → choose a sync password (write it down) → Add another device → Copy the code → send it to yourself.
-3. Phone: Settings → Keep my devices the same → Join with a code → paste → same password → "Make a backup first" → then it merges.
-4. Phone: switch on "Send a copy to my sheet" (Online copy); PC: keep it off (one sender). Then check TESTS.md S8a and S9a phone lines.
-- Still open: S8b (Claude's changes come in with Sync); S9b; S9c.
+### Next
+- Owner merges PR shiduchim/zugdesk#30 (S9a, 4-char password, delete shidduch).
+- Then check TESTS.md S8a / S9a phone lines on the real data.
+- Still open: S8b, S9b, S9c (only when the owner asks).
