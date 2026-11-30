@@ -174,7 +174,7 @@ async function chatView(chatId, live) {
     let day = '';
     const byWamid = new Map(msgs.filter(m => m.wamid).map(m => [m.wamid, m]));
     const reactions = new Map();
-    for (const m of msgs) if (m.type === 'reaction' && m.reaction && m.reaction.to) reactions.set(m.reaction.to, m.reaction.emoji || '');
+    for (const m of msgs) if (m.type === 'reaction' && m.reaction && m.reaction.wamid) reactions.set(m.reaction.wamid, m.reaction.emoji || '');
     for (const m of msgs) {
       if (m.type === 'reaction') continue;
       const d = new Date(m.at).toDateString();
@@ -231,7 +231,7 @@ async function chatView(chatId, live) {
     if (m.type === 'location' && m.location) {
       const l = m.location;
       kids.push(h('div', { class: 'wa-text', dir: 'auto' }, ['Location', l.name, l.address].filter(Boolean).join(': ')));
-      if (l.latitude != null) kids.push(h('a', { class: 'linkish', href: `geo:${l.latitude},${l.longitude}`, 'data-id': 'messages.location' }, 'Open in maps'));
+      if (l.lat != null) kids.push(h('a', { class: 'linkish', href: `geo:${l.lat},${l.lng}`, 'data-id': 'messages.location' }, 'Open in maps'));
     }
     if (m.text) kids.push(h('div', { class: 'wa-text prewrap', dir: 'auto' }, m.type === 'template' ? h('span', { class: 'note' }, 'Template: ') : null, m.text));
     if (!kids.length) kids.push(h('div', { class: 'note' }, 'This kind of message cannot be shown here. Ask them to send it as text or a file.'));
