@@ -1,4 +1,4 @@
-// The function (app/whatsapp/index.js) against a pretend Meta. Run: node --test tests/whatsapp/
+// The function (app/whatsapp/index.js) against a pretend Meta. Run: node --test "tests/whatsapp/*.test.mjs"
 import test, { before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { startMeta, startFunction, KEY, VERIFY, REFUSED } from './harness.mjs';

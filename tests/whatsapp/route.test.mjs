@@ -1,4 +1,4 @@
-// Fixture tests for the routing rules (app/js/wa-route.js). Everything here is invented. Run: node --test tests/whatsapp/
+// Fixture tests for the routing rules (app/js/wa-route.js). Everything here is invented. Run: node --test "tests/whatsapp/*.test.mjs"
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { route, looksLikeProfile, profileSigns, parseVcard, contactCards, profileFields, plainNumber, metaNumber } from '../../app/js/wa-route.js';

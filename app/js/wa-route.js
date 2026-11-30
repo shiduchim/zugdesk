@@ -3,7 +3,7 @@
 //   'profile'  a file, a picture, or text that reads like a profile   -> "Add as idea"
 //   'chat'     everything else
 // The label is only a suggestion the owner can change with one tap; this module never saves anything.
-// Fixture tests: tests/whatsapp/route.test.mjs (run: node --test tests/whatsapp/).
+// Fixture tests: tests/whatsapp/route.test.mjs (run: node --test "tests/whatsapp/*.test.mjs").
 export const KINDS = [['chat', 'Chat'], ['profile', 'Profile'], ['contact', 'Contact card']];
 export const kindLabel = (k) => (KINDS.find(x => x[0] === k) || KINDS[0])[1];
 

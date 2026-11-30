@@ -73,7 +73,7 @@ Meta: `GET/POST /webhook`. App (header `X-ZugDesk-Key`): `GET /api/ping[?check=1
 
 **Labels** (`wa-route.js`): `route(msg) → { kind: chat | profile | contact, why }`, `contactCards(msg)` (name and numbers for Add shadchan), `profileFields(text)` (first guess of name and age), `parseVcard`, `KINDS`, `kindLabel`. A text is a profile with 3 different signs, or 2 signs and 3 "Label: value" lines. To teach it a new case: add the text to `tests/whatsapp/route.test.mjs` first, then the word to `SIGNS`.
 
-**Tests:** `node --test tests/whatsapp/` (20 label fixtures, 12 function tests) and `node tests/whatsapp/roundtrip.mjs` (browser, 12 steps). No npm needed.
+**Tests:** `node --test "tests/whatsapp/*.test.mjs"` (20 label fixtures, 12 function tests) and `node tests/whatsapp/roundtrip.mjs` (browser, 12 steps). No npm needed.
 
 **Not tested (needs real accounts):** the 40 lines that talk to real Firestore and Cloud Storage (`realDeps` in index.js), the real Meta, the Google console steps in setup.md.
 
