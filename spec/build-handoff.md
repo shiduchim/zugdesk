@@ -108,20 +108,16 @@ Status: recorded for future phase. No second app-wide skin, no Game/Neon recreat
 ## Session handoff
 _Live notes for /handoff. Everything above this section is the fixed spec: do not edit it._
 
-_Last updated: 2026-11-29 (v0.11.0: S8b small, S9b, one Online section; PR shiduchim/zugdesk#30)_
+_Last updated: 2026-11-30 (WhatsApp plan; PR shiduchim/zugdesk#32 merged)_
 
 ### Done
-- S9a set up on both devices; phone → PC confirmed by the owner. Home Sync button (v0.10.2). "Delete this shidduch" (v0.10.1).
-- v0.11.0 (after a Fable UX review, owner's choices): script v3 (Claude's inbox + 14 daily copies), ONE Settings section "Online (my Google)",
-  S8b small (Drive "ZugDesk inbox" → Home "Claude sent N updates" → Add all), S9b (erase fix, daily copies, Shadchan Mode status text),
-  Ideas "In a shidduch" rows have one small Update button, "Start a shidduch". Fake-web-app Playwright test passed (TESTS.md).
+- v0.11.0 and the Fable-list polish merged (PR shiduchim/zugdesk#32).
+- WhatsApp inside ZugDesk planned with the owner: `spec/whatsapp/plan.md` (Meta Cloud API direct, Android, Settings → WhatsApp).
 
 ### In progress
-- Owner must update the script on the PC to v3 (Settings → Online (my Google) → Connection → Copy the script → paste → Manage deployments →
-  pencil → New version → allow the new permission). Without it: devices still sync, but Claude's updates and daily copies wait.
-- Owner must copy the new Claude instructions (format 4) into the Claude Project (Settings → Claude instructions).
-- Not yet confirmed: PC → phone; Claude on the phone making a file in "ZugDesk inbox" (the 5-minute check was skipped by the owner's choice).
+- Owner (from before): update the script on the PC to v3; paste the new Claude instructions; real round (PC → phone, Claude inbox).
 
 ### Next
-- Owner merges PR shiduchim/zugdesk#30. Real round from TESTS.md (script v3 line).
-- Held until the owner asks: "Add at once", `[Change]`, S9c. Other Fable ideas not chosen: Home quick wins, shorter Add Person, new-user setup.
+- **Fable chat:** "Read CLAUDE.md and spec/whatsapp/plan.md. Build F1–F4." Keep it token-light: read only the plan and the files a step names.
+- Then Opus: O1–O7 from the plan.
+- Held until the owner asks: "Add at once", `[Change]`, S9c.
