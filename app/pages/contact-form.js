@@ -16,6 +16,10 @@ const MAX_FILE = 5 * 1024 * 1024;
 
 let root = null, gen = 0;
 export function destroy() { root = null; gen++; }
+// Messages → "Add shadchan" (WhatsApp, O1): the next new contact opens with this name and number filled in.
+// onSaved(contactId) runs once the contact is saved (marks the message as added).
+let preset = null;
+export function presetNew(p) { preset = p || null; }
 
 export async function render(container, params = {}) {
   root = container;
@@ -23,6 +27,7 @@ export async function render(container, params = {}) {
   const token = ++gen;
   const editing = !!params.id;
   const c = editing ? await store.contacts.get(params.id) : null;
+  const pre = editing ? null : preset; preset = null;
   if (editing && !c) { root.append(h('p', { class: 'empty' }, 'This contact no longer exists.'), h('a', { class: 'btn', href: '#/contacts' }, 'Back to contacts')); return; }
   const id = c?.id || store.newId('c');
   let choices = await store.getChoices();
@@ -37,7 +42,7 @@ export async function render(container, params = {}) {
   if (token !== gen) return;
 
   const v = {
-    title: c?.title || '', name: c ? ([c.firstName, c.lastName].filter(Boolean).join(' ') || c.name || '') : '',
+    title: c?.title || '', name: c ? ([c.firstName, c.lastName].filter(Boolean).join(' ') || c.name || '') : (pre?.name || ''),
     roles: c?.roles?.length ? [...c.roles] : isShadchan ? [] : ['shadchan'], // Shadchan Mode: a new contact is as often a parent, so nothing is pre-chosen
     status: c?.status && c.status !== 'none' ? c.status : '', preferredContact: c?.preferredContact || '',
     ages: [...(c?.ages || [])], communities: [...(c?.communities || [])], languages: [...(c?.languages || [])],
@@ -100,7 +105,7 @@ export async function render(container, params = {}) {
   const form = h('form', { class: 'shadchan-form', 'data-id': 'shadchan.form', novalidate: true, onSubmit: (e) => { e.preventDefault(); save(); } },
     block('Contact basics', 'shadchan.basics',
       input('name', 'Name (required)', v.name, { required: true, autocomplete: 'off', placeholder: 'e.g. Miriam Cohen' }),
-      input('phone', 'Phone number', c?.phone, { type: 'tel', inputmode: 'tel', placeholder: 'Use 00 for country codes' }),
+      input('phone', 'Phone number', c ? c.phone : pre?.phone, { type: 'tel', inputmode: 'tel', placeholder: 'Use 00 for country codes' }),
       input('city', 'City', c?.city, { list: 'cf-cities', autocomplete: 'off' }),
       h('datalist', { id: 'cf-cities' }, cities.map(x => h('option', { value: x }))),
       h('div', { class: 'field' }, h('label', {}, 'Roles (a person can have several)'), rolesB)),
@@ -183,6 +188,7 @@ export async function render(container, params = {}) {
       }
     }
     await store.contacts.save(rec);
+    if (pre?.onSaved) { try { await pre.onSaved(id); } catch (e) { console.error(e); } }
     for (const a of atts) if (!a.id) await store.attachments.save({ ...a, contactId: id, personId: null });
     for (const aid of removedAtts) await store.attachments.remove(aid);
     S.selectedId = id;

@@ -241,3 +241,8 @@ main.content:has(.dock),main.content:has(.form-foot),main.content:has(.me-foot){
 .backup-warn{margin:0;padding:10px 12px;border-radius:var(--radius-sm);background:var(--warn-bg);color:var(--warn);font-size:var(--font-sm)}
 .backup-msg{min-height:1.2em;margin:6px 0 0}
 .backup-msg:empty{display:none}
+/* WhatsApp: unread count on the Messages icon (O1) */
+.bottom-nav a{position:relative}
+.bottom-nav .nav-count{position:absolute;top:4px;left:calc(50% + 4px);min-width:16px;height:16px;padding:0 4px;border-radius:var(--radius-pill);background:var(--accent);color:var(--accent-text);font-size:10px;font-family:var(--font-mono);font-weight:600;display:inline-flex;align-items:center;justify-content:center;line-height:1}
+.bottom-nav .nav-count[hidden]{display:none}
+@media (min-width:1024px){.bottom-nav .nav-count{position:static;margin-left:auto}}
