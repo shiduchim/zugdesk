@@ -9,6 +9,7 @@ import { MODE, isShadchan, switchMode } from '../js/mode.js';
 import { exportSheet, importBackup } from './backup-sheet.js';
 import { CLAUDE_INSTRUCTIONS, FORMAT_VERSION, copyInstructions } from './claude-import.js';
 import { onlineSection, cleanup as cleanupOnline } from './settings-online.js';
+import { waSection, cleanup as cleanupWa } from './settings-wa.js';
 
 let unsub = null;
 
@@ -75,6 +76,8 @@ export async function render(root) {
       } }, 'Ask the browser to keep it') : null),
 
     online,
+
+    waSection(fold, toggle), // WhatsApp (O2): Single Mode only (null in Shadchan Mode)
 
     section('Appearance', 'settings.appearance',
       h('div', { class: 'radio-list', 'data-id': 'settings.theme-choice' },
@@ -154,12 +157,12 @@ export async function render(root) {
   ].filter(Boolean));
 
   unsub = store.subscribe((ch) => {
-    if (ch.store === 'prefs' || !live()) return;
+    if (ch.store === 'prefs' || ch.store === 'waMessages' || ch.store === 'waChats' || !live()) return; // new WhatsApp messages must not close open sections
     clearTimeout(redrawTimer);
     redrawTimer = setTimeout(() => { if (live()) { root.innerHTML = ''; render(root); } }, 60);
   });
 }
 let redrawTimer = 0;
-export function destroy() { unsub && unsub(); unsub = null; gen++; cleanupOnline(); clearTimeout(redrawTimer); }
+export function destroy() { unsub && unsub(); unsub = null; gen++; cleanupOnline(); cleanupWa(); clearTimeout(redrawTimer); }
 
 function fact(k, v) { return h('div', { class: 'fact' }, h('dt', {}, k), h('dd', {}, v)); }

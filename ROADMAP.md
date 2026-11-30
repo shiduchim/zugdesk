@@ -50,7 +50,9 @@ Plan: `spec/whatsapp/plan.md` (owner decided 30 Nov 2026).
 | Stage | What | Model | Status |
 |---|---|---|---|
 | F1–F4 | Server function, data + client module, routing of profiles/shadchanim, fake-Meta round-trip test | **Fable** | **done** (30 Nov 2026; nothing visible yet, off until O2) |
-| O1–O5 | Messages + chat screens, Settings → WhatsApp, notifications, Share target, templates, chat import | Opus | not started |
+| O1 | Messages list + chat screen (6th tab next to Home, owner choice) | Opus | **done** (30 Nov 2026) |
+| O2 | Settings → WhatsApp + Meta guide (`spec/whatsapp/meta-setup.md`) | Opus | **done** (30 Nov 2026) |
+| O3–O5 | Notifications + Home count, Share target, templates, chat import | Opus | not started |
 | W4 | Move the main number to the API (guide) | Opus | not started |
 | W5 | Auto contact 2–3 a day | Opus | not started |
 

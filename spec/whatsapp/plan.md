@@ -8,7 +8,7 @@ Read this file only, plus the code files a step names. Do not read source/, othe
 - Must stay free in normal use: incoming and replies within 24 h are free; a paid template (~4 c) only when the owner restarts a chat after 24 h. Always show the cost before a paid send. Offer the free "Send SMS: please WhatsApp me" button first.
 - Phone: **Android**. Groups stay on a second number in the normal WhatsApp app (an API number cannot join groups); profiles from groups reach ZugDesk by Share (Android) or by forwarding to the ZugDesk number.
 - Everything is under **Settings → WhatsApp**, every part with its own On/Off, all off by default. Off = no request outside the app's address (same rule as S8a).
-- Not decided yet, ask the owner in one line when building the screen: where Messages goes in the bottom bar (6th tab / replace My Profile / button on Home only). Default if no answer: a Settings switch "Show Messages in the bottom bar", replacing My Profile.
+- Bottom bar (owner decided 30 Nov 2026): Messages is a **6th place right after Home**; My Profile stays (needed to send the profile). Settings → WhatsApp → "Show Messages in the bottom bar" (on by default) can take it out.
 - Single Mode first (like S8a). Shadchan Mode later.
 
 ## Architecture
@@ -80,3 +80,6 @@ Meta: `GET/POST /webhook`. App (header `X-ZugDesk-Key`): `GET /api/ping[?check=1
 ## Status
 - 30 Nov 2026: plan written.
 - 30 Nov 2026: **F1–F4 built** (function, stores + wa.js, labels, tests). Nothing shows in the app yet: WhatsApp stays off until O2 gives it a Settings screen. Next: **O1, O2** (Opus). Ask the owner the bottom-bar question (see "Not decided yet") when starting O1.
+- 30 Nov 2026: **O1, O2 built.** `app/pages/messages.js/.css` (list `#/messages`, chat `#/messages/:chatId`), `app/pages/settings-wa.js` (Settings → WhatsApp), `spec/whatsapp/meta-setup.md` (Meta guide; setup.md links to it), test `tests/whatsapp/pages.mjs`.
+  "Add as idea" saves the original as a `sources` record (with `waMessageId`) + the file in `attachments`, marks the message `filed: { sourceId }`, then opens Add Person from that original. "Add shadchan" fills the contact form (`contact-form.js presetNew`) and marks a contact card `filed: { contactId }` on save.
+  Template after 24 h: only Meta's `hello_world` for now (test number); own templates in O5 (`TEMPLATES` in messages.js). Next: **O3**.

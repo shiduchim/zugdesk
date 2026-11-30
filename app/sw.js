@@ -5,7 +5,7 @@
 // Local testing (BUILD not filled in): asks the network first, so edits show at once.
 const BUILD = '__BUILD__';
 const DEV = BUILD === '__' + 'BUILD__';
-const CACHE = 'zugdesk-v40-' + BUILD;
+const CACHE = 'zugdesk-v41-' + BUILD;
 const SHELL = [
   './', './index.html', './manifest.webmanifest',
   './css/fonts.css', './css/tokens.css', './css/theme-dark.css', './css/base.css', './css/voice.css', './js/voice.js',
@@ -14,7 +14,7 @@ const SHELL = [
   './pages/home.js', './pages/home.css', './pages/contacts.js', './pages/contacts.css', './pages/contacts-data.js', './pages/contacts-panels.js',
   './pages/contact-form.js', './pages/contact-form.css',
   './pages/people.js', './pages/people.css', './pages/people-data.js', './pages/person-form.js', './pages/person-form.css', './pages/person-card.js', './pages/shidduchim.js', './pages/shidduchim.css', './pages/shidduch-data.js', './pages/idea-flow.js', './pages/shidduch-detail.js', './pages/profile.js', './pages/profile.css', './pages/profile-data.js', './pages/profile-share.js', './pages/files-inline.js', './pages/home-data.js', './pages/notes-data.js', './pages/settings.js', './pages/settings-online.js', './pages/settings-devices.js', './pages/settings.css',
-  './pages/singles.js', './pages/singles.css', './pages/singles-data.js', './pages/single-panel.js', './pages/sh-shidduchim.js', './pages/sh-shidduch-detail.js', './pages/sh-shidduch-data.js', './pages/sh-shidduch-parts.js', './pages/sh-home.js', './pages/sh-send.js', './pages/sh-match.js', './pages/deleted.js', './pages/backup-sheet.js', './pages/claude-import.js', './pages/claude-import.css',
+  './pages/singles.js', './pages/singles.css', './pages/singles-data.js', './pages/single-panel.js', './pages/sh-shidduchim.js', './pages/sh-shidduch-detail.js', './pages/sh-shidduch-data.js', './pages/sh-shidduch-parts.js', './pages/sh-home.js', './pages/sh-send.js', './pages/sh-match.js', './pages/deleted.js', './pages/backup-sheet.js', './pages/claude-import.js', './pages/claude-import.css', './pages/messages.js', './pages/messages.css', './pages/settings-wa.js',
   './icons/icon.svg', './icons/icon-192.png', './icons/icon-512.png', './icons/icon-maskable-512.png', './icons/apple-touch-icon.png',
   './fonts/inter-latin-ext-wght-normal.woff2', './fonts/inter-cyrillic-wght-normal.woff2', './fonts/jetbrains-mono-latin-ext-wght-normal.woff2', './fonts/jetbrains-mono-cyrillic-wght-normal.woff2',
 ];
