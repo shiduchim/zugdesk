@@ -3,9 +3,9 @@
 //   zugdesk           Single Mode (unchanged since Stage 6)
 //   zugdesk-shadchan  Shadchan Mode
 export const DB_NAME = 'zugdesk';
-export const DB_VERSION = 3; // v3: Recently deleted indexes in Single Mode too
+export const DB_VERSION = 4; // v3: Recently deleted indexes in Single Mode too · v4: WhatsApp chats and messages
 export const SH_DB_NAME = 'zugdesk-shadchan';
-export const SH_DB_VERSION = 1;
+export const SH_DB_VERSION = 2; // v2: WhatsApp stores (empty until WhatsApp comes to Shadchan Mode)
 
 // Every record lives in one of these object stores, keyed by `id`.
 // Keep this list in sync with spec/build-handoff.md section C.
@@ -27,6 +27,8 @@ export const STORES = {
   shares:          { indexes: ['createdAt'] },                                  // ShareSnapshot
   attachments:     { indexes: ['personId', 'contactId'] },                      // Attachment
   activity:        { indexes: ['at'] },                                         // History lines for changes that have no record of their own (v2)
+  waChats:         { indexes: [] },                                             // WhatsApp chat: what the owner set for one number (read up to …) (v4, js/wa.js)
+  waMessages:      { indexes: ['chatId', 'at', 'status'] },                     // WhatsApp message, received or sent (v4, js/wa.js)
   meta:            { indexes: [] },                                             // schema version, seed state
 };
 

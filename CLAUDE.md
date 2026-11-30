@@ -14,6 +14,8 @@ The owner is not a programmer and tests on a phone. They send short change reque
 | `ROADMAP.md` | Stages and checkboxes | Update the checkboxes when a stage step is done |
 | `spec/shadchan/` | Shadchan Mode (second mode, being built in stages S1–S7): `design.md` (approved design), `build-notes.md` (how it is built: **read before any S stage**), `research.md` (survey), `screens.html` (sketches) | No survey raw data in the repo |
 
+| `spec/whatsapp/` · `app/whatsapp/` · `tests/whatsapp/` | WhatsApp inside ZugDesk: `plan.md` (**read before any WhatsApp stage**; its "What F1–F4 built" section is the reference), the owner's Google function (pasted by the owner; not part of the app's pages), and its tests | Run the tests in TESTS.md after any change there |
+
 **Reminder for later:** S8a, S8b (small form) and S9a, S9b are built: see `spec/shadchan/build-notes.md` sections 12 and 13 ("What … added").
 Held until the owner asks: S8b's "Add at once" switch and `[Change]` (after the inbox works on the real phone), S9c.
 

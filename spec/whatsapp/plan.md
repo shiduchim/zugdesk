@@ -49,5 +49,34 @@ Opus (normal parts):
 - **O6 = W4** Guide to move the main number from the WhatsApp app to the API.
 - **O7 = W5** Auto contact 2–3 a day: template only, preview on Home with Skip, set time, never Shabbos/Yom Tov or at night, STOP → do not contact, wait 3 months, pause on low quality rating, choose who.
 
+## What F1–F4 built (read this before any O stage)
+Files: `app/whatsapp/index.js` + `package.json` (the function) · `app/js/wa.js` (the phone's side) · `app/js/wa-route.js` (labels) ·
+`tests/whatsapp/` (tests) · `spec/whatsapp/setup.md` (owner's Google guide; O2 adds the Meta guide and links to it).
+
+**Function** (one file, CommonJS, entry point `zugdeskWhatsapp`; settings `WA_TOKEN WA_APP_SECRET WA_VERIFY_TOKEN WA_PHONE_ID APP_KEY BUCKET`, optional `GRAPH_VERSION`, default v26.0).
+Meta: `GET/POST /webhook`. App (header `X-ZugDesk-Key`): `GET /api/ping[?check=1]` · `GET /api/since?cursor=N` · `POST /api/send` · `POST /api/upload?name=&mime=` (raw body) ·
+`POST /api/read` · `GET /api/media?id=` · `GET/POST /api/drive`. `VERSION` in the function must be ≥ `FUNCTION_VERSION` in wa.js: raise both when the app needs something new.
+- Every write gets the next number (`seq`) in one Firestore transaction; the app keeps the last number it read (per device, in localStorage, not in backups).
+- A send is written down before Meta is called, under the phone's own message id, so a repeated try is sent once. Meta's refusal = `failed` with the reason; Meta down = nothing sent, the phone tries again.
+- Files: fetched from Meta into the bucket (8 s limit inside the webhook, otherwise on first open). Sending: up to about 30 MB (Cloud Run's limit).
+- **Drive (decided):** the function cannot write to Drive. Every received document or picture is marked `drive: 'wait'`; the owner's Apps Script (runs as the owner) asks `GET /api/drive`, fetches each file with `/api/media`, saves it to "ZugDesk WhatsApp profiles" and answers `POST /api/drive { done: [ids] }`. The script part is O4.
+- Not built here: web push (O3), template list (O5; add `WA_BUSINESS_ID` then).
+
+**Phone** (`wa.js`; all exports work with WhatsApp off and then make no request):
+`getConfig / setConfig` (`on`, `address`, `key`, `readTicks`; own localStorage entry `store.WA_KEY`) · `ensureKey / newKey` · `addressLooksRight` · `testConnection` · `onStatus / status` · `start` (called from app.js: pull on open, each minute while showing, on coming online) · `round` · `pull` · `send(chatId, { text | file | template, replyTo })` · `flush` · `resend` ·
+`listChats` (name, contactId, isNew, unread, last, windowOpen, windowUntil, toFile) · `messagesFor` · `windowFor` · `markRead` · `unreadTotal` · `setKind` · `setFiled` · `mediaUrl / mediaBlob` · `tickOf` · `chatIdForNumber` · `MESSAGES`.
+- Stores (Single v4, Shadchan v2; in backups, Reset and device sync by themselves): `waMessages` `{ id, chatId, to, number, dir, at, type, text, media{mime,name,size,stored,voice}, contacts, location, reaction, replyTo, forwarded, wamid, status (queued|sending|sent|delivered|read|failed|received), statusAt, error{code,title,detail}, template, paid, drive, senderName, seq, kind, why, kindBy (rule|owner), filed }` and `waChats` `{ id, number, readAt }`. The chat list is worked out from the messages (no second copy).
+- `spec/build-handoff.md` section C does not list these two stores (that file is not to be edited); this list is the reference.
+- File bytes stay with the function and are held only while the app is open. "Add as idea" (O1/O4) must copy the file into `store.attachments` with `mediaBlob`.
+- Device sync (S9a): WhatsApp records never make "changed on both devices" copies (`NO_CLASH` in store.js); each device also pulls for itself.
+- Chat id `wac_9725…`, number shown `009725…`. A person who hides their number has chat id `wac_u_…` and no number (Meta's user id; written from Meta's documents, not tried with a real one).
+
+**Labels** (`wa-route.js`): `route(msg) → { kind: chat | profile | contact, why }`, `contactCards(msg)` (name and numbers for Add shadchan), `profileFields(text)` (first guess of name and age), `parseVcard`, `KINDS`, `kindLabel`. A text is a profile with 3 different signs, or 2 signs and 3 "Label: value" lines. To teach it a new case: add the text to `tests/whatsapp/route.test.mjs` first, then the word to `SIGNS`.
+
+**Tests:** `node --test tests/whatsapp/` (20 label fixtures, 12 function tests) and `node tests/whatsapp/roundtrip.mjs` (browser, 12 steps). No npm needed.
+
+**Not tested (needs real accounts):** the 40 lines that talk to real Firestore and Cloud Storage (`realDeps` in index.js), the real Meta, the Google console steps in setup.md.
+
 ## Status
-- 30 Nov 2026: plan written. Nothing built yet. Next: F1–F4 (Fable).
+- 30 Nov 2026: plan written.
+- 30 Nov 2026: **F1–F4 built** (function, stores + wa.js, labels, tests). Nothing shows in the app yet: WhatsApp stays off until O2 gives it a Settings screen. Next: **O1, O2** (Opus). Ask the owner the bottom-bar question (see "Not decided yet") when starting O1.

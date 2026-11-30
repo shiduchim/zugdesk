@@ -10,7 +10,7 @@ const SHELL = [
   './', './index.html', './manifest.webmanifest',
   './css/fonts.css', './css/tokens.css', './css/theme-dark.css', './css/base.css', './css/voice.css', './js/voice.js',
   './fonts/inter-latin-wght-normal.woff2', './fonts/jetbrains-mono-latin-wght-normal.woff2',
-  './js/app.js', './js/mode.js', './js/store.js', './js/db.js', './js/seed.js', './js/seed-shadchan.js', './js/router.js', './js/ui.js', './js/labels.js', './js/calendar.js', './js/backup.js', './js/sync.js', './js/devsync.js', './js/inbox.js', './js/sync-sheets.js', './sync/zugdesk-sheet.gs',
+  './js/app.js', './js/mode.js', './js/store.js', './js/db.js', './js/seed.js', './js/seed-shadchan.js', './js/router.js', './js/ui.js', './js/labels.js', './js/calendar.js', './js/backup.js', './js/sync.js', './js/devsync.js', './js/inbox.js', './js/sync-sheets.js', './js/wa.js', './js/wa-route.js', './sync/zugdesk-sheet.gs',
   './pages/home.js', './pages/home.css', './pages/contacts.js', './pages/contacts.css', './pages/contacts-data.js', './pages/contacts-panels.js',
   './pages/contact-form.js', './pages/contact-form.css',
   './pages/people.js', './pages/people.css', './pages/people-data.js', './pages/person-form.js', './pages/person-form.css', './pages/person-card.js', './pages/shidduchim.js', './pages/shidduchim.css', './pages/shidduch-data.js', './pages/idea-flow.js', './pages/shidduch-detail.js', './pages/profile.js', './pages/profile.css', './pages/profile-data.js', './pages/profile-share.js', './pages/files-inline.js', './pages/home-data.js', './pages/notes-data.js', './pages/settings.js', './pages/settings-online.js', './pages/settings-devices.js', './pages/settings.css',

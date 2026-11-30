@@ -108,16 +108,19 @@ Status: recorded for future phase. No second app-wide skin, no Game/Neon recreat
 ## Session handoff
 _Live notes for /handoff. Everything above this section is the fixed spec: do not edit it._
 
-_Last updated: 2026-11-30 (WhatsApp plan; PR shiduchim/zugdesk#32 merged)_
+_Last updated: 2026-11-30 (WhatsApp F1–F4 built)_
 
 ### Done
 - v0.11.0 and the Fable-list polish merged (PR shiduchim/zugdesk#32).
 - WhatsApp inside ZugDesk planned with the owner: `spec/whatsapp/plan.md` (Meta Cloud API direct, Android, Settings → WhatsApp).
+- WhatsApp F1–F4 built and tested with a pretend Meta (v0.11.3): the function (`app/whatsapp/`), `js/wa.js`, `js/wa-route.js`, tests (`tests/whatsapp/`), owner's Google guide (`spec/whatsapp/setup.md`). Nothing visible in the app yet; WhatsApp is off until O2.
 
 ### In progress
 - Owner (from before): update the script on the PC to v3; paste the new Claude instructions; real round (PC → phone, Claude inbox).
 
 ### Next
-- **Fable chat:** "Read CLAUDE.md and spec/whatsapp/plan.md. Build F1–F4." Keep it token-light: read only the plan and the files a step names.
-- Then Opus: O1–O7 from the plan.
+- **Opus chat:** "Read CLAUDE.md and spec/whatsapp/plan.md. Build O1 and O2." Read only the plan (section "What F1–F4 built") and the files a step names. Ask the owner the bottom-bar question first.
+- Owner, any time (30 min on a computer): parts 1 to 5 of `spec/whatsapp/setup.md` (Google project, database, file bucket, function). Part 6 waits for O2.
+- Not tested, needs the real accounts: the function on real Google (Firestore, Cloud Storage) and the real Meta test number. First real run = after O2.
+- Then Opus: O3–O7 from the plan.
 - Held until the owner asks: "Add at once", `[Change]`, S9c.
