@@ -6,6 +6,7 @@
 - No visible plus signs: `grep -rn '"+ \|>+ \|+ Add' app/pages app/js`
 - Pages load with no console errors at 360 px and 390 px wide (Playwright, as in CLAUDE.md)
 - Every new button or section has a `data-id` label, and labels are unique
+- WhatsApp (after any change to `app/whatsapp/`, `app/js/wa.js`, `app/js/wa-route.js` or the database stores): `node --test "tests/whatsapp/*.test.mjs"` (labels: English, Hebrew, contact cards, plain chat; the function against a pretend Meta) and `node tests/whatsapp/roundtrip.mjs` (browser: receive, label, reply, ticks, offline, backup). Both must end with no failures.
 
 ## Shadchan Mode (automatic; `spec/shadchan/build-notes.md`)
 - Run every check above in **both** modes (Settings → Mode). Single Mode must behave exactly as before.

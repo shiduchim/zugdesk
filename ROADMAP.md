@@ -43,6 +43,17 @@ Home block looks: `spec/shadchan/home-options.html` (Home is made from blocks, d
 | S9b | Erase-forever fix, daily copies, Shadchan status | Opus | done (29 Nov 2026, v0.11.0; "go back to yesterday" button left out) |
 | S9c | Files and voice notes in the sync (optional) | Opus | not started |
 
+## WhatsApp inside ZugDesk
+
+Plan: `spec/whatsapp/plan.md` (owner decided 30 Nov 2026).
+
+| Stage | What | Model | Status |
+|---|---|---|---|
+| F1–F4 | Server function, data + client module, routing of profiles/shadchanim, fake-Meta round-trip test | **Fable** | **done** (30 Nov 2026; nothing visible yet, off until O2) |
+| O1–O5 | Messages + chat screens, Settings → WhatsApp, notifications, Share target, templates, chat import | Opus | not started |
+| W4 | Move the main number to the API (guide) | Opus | not started |
+| W5 | Auto contact 2–3 a day | Opus | not started |
+
 ## Stage notes
 (Claude adds a 2–3 line summary here at the end of each stage: what was built, what's left, known problems.)
 

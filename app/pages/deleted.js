@@ -32,6 +32,8 @@ const KINDS = [
   ['attachments', 'File', (r) => r.name],
   ['profileVersions', 'Short version', (r) => r.title],
   ['interests', 'Interest', (r) => r.value],
+  ['waMessages', 'WhatsApp message', (r) => firstLine(r.text) || (r.media && r.media.name)],
+  ['waChats', 'WhatsApp chat', (r) => r.number],
 ];
 const firstLine = (t) => (t || '').trim().split('\n').find(l => l.trim())?.trim().slice(0, 80) || '';
 

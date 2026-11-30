@@ -12,7 +12,7 @@ import { makeDemoContacts, makeDemoActivity, makeDemoPeople, makeDemoShidduchim,
 const DB = isShadchan ? SHADCHAN_DB : SINGLE_DB;
 const { idb } = DB;
 export const SCHEMA_VERSION = DB.version;
-export const APP_VERSION = '0.11.2'; // raise the last number with each batch of changes, so Settings shows whether the phone has the update
+export const APP_VERSION = '0.11.3'; // raise the last number with each batch of changes, so Settings shows whether the phone has the update
 export const STAGE = isShadchan ? 'S6' : 8; // last finished stage of this mode (shown in Settings → About)
 
 const listeners = new Set();
@@ -84,6 +84,14 @@ function collection(store, prefix) {
   };
 }
 
+// For modules that take records from outside the phone (js/wa.js): a read that also sees records waiting in
+// Recently deleted, and the ids erased for good, so a message the owner deleted never comes back by itself.
+export const rawGet = (col, id) => idb.get(col.store, id);
+export async function erasedIds(col) {
+  const pre = col.store + ':';
+  return new Set(Object.keys((await getMeta('erased')) || {}).filter(k => k.startsWith(pre)).map(k => k.slice(pre.length)));
+}
+
 // Undo of something made a moment ago: really erase it, in both modes (it never waits in Recently deleted).
 export async function discard(col, ids) {
   if (!ids.length) return;
@@ -108,9 +116,11 @@ export const profileVersions = collection('profileVersions', 'pv');
 export const shares          = collection('shares', 'sh');
 export const attachments     = collection('attachments', 'att');
 export const activity        = collection('activity', 'act');
+export const waChats         = collection('waChats', 'wac');   // WhatsApp (js/wa.js)
+export const waMessages      = collection('waMessages', 'wam');
 
 const ALL = [contacts, people, notes, events, followUps, folders, sources, interests, offers,
-  tries, stageEvents, dateEvents, profile, profileVersions, shares, attachments, activity];
+  tries, stageEvents, dateEvents, profile, profileVersions, shares, attachments, activity, waChats, waMessages];
 
 // ---------- presentation preferences (small, separate from records) ----------
 const PREF_KEY = 'zugdesk.prefs';
@@ -468,6 +478,8 @@ export const backupRows = (json) => [json.data, json.shadchan && json.shadchan.d
 
 // `since` (Keep my devices the same, S9a): this device's last sync time. A record changed here after it AND in the
 // incoming copy after it was changed on both devices: the copy that loses is handed back in stats.clashes.
+// WhatsApp records come to every device from the same place, so "changed on both devices" is normal there: newest wins, no copy kept aside.
+const NO_CLASH = new Set(['waChats', 'waMessages']);
 async function loadInto(db, data, mode, noFiles, since = null) {
   const names = Object.keys(db.stores).filter(n => !(noFiles && n === 'attachments'));
   const stats = { total: 0, keptHere: 0, clashes: [], changed: 0 };
@@ -488,7 +500,7 @@ async function loadInto(db, data, mode, noFiles, since = null) {
         if (!r || !r.id) continue;
         if (erased && name === 'meta' && r.id === 'erased') continue; // joined below
         const mine = here[name] && here[name].get(r.id);
-        const both = since && mine && name !== 'meta' && (mine.updatedAt || '') !== (r.updatedAt || '')
+        const both = since && mine && name !== 'meta' && !NO_CLASH.has(name) && (mine.updatedAt || '') !== (r.updatedAt || '')
           && (mine.updatedAt || '') > since && (r.updatedAt || '') > since;
         if (mine && (mine.updatedAt || '') > (r.updatedAt || '')) { if (name !== 'meta') stats.keptHere++; if (both) stats.clashes.push({ store: name, lost: r, kept: mine }); continue; }
         if (both) stats.clashes.push({ store: name, lost: mine, kept: r });
@@ -534,7 +546,7 @@ export async function importAll(json, mode = 'replace', { skipPrefs = false, sin
     // The mode is this device's own choice; a backup never switches it.
     for (const [k, v] of Object.entries(json.prefs)) if (k in PREF_DEFAULTS && k !== 'mode') setPref(k, v);
   }
-  if (mode === 'replace') turnOffSync(); // the sheet must not be emptied or filled from a replaced device
+  if (mode === 'replace') { turnOffSync(); rewindWhatsapp(false); } // the sheet must not be emptied or filled from a replaced device
   const changed = a.changed + b.changed;
   if (from !== 'devsync' || changed) emit({ store: '*', type: 'import', total, from }); // a sync round that changed nothing redraws nothing
   return { total, keptHere, clashes, changed };
@@ -590,13 +602,23 @@ export function turnOffSync() {
   } catch {}
 }
 
+// WhatsApp (js/wa.js): address, key and how far this device has read live in their own localStorage entry too.
+// Import with Replace starts reading from the beginning again; Reset also switches it off.
+export const WA_KEY = 'zugdesk.wa.single';
+function rewindWhatsapp(off) {
+  try {
+    const w = JSON.parse(localStorage.getItem(WA_KEY) || 'null');
+    if (w) localStorage.setItem(WA_KEY, JSON.stringify({ ...w, cursor: 0, ...(off ? { on: false } : {}) }));
+  } catch {}
+}
+
 // Deletes both modes' records and the settings. The app stays in the mode it is in.
 export async function resetAll({ reseed = true } = {}) {
   await SINGLE_DB.deleteDatabase();
   await SHADCHAN_DB.deleteDatabase();
   try {
     localStorage.removeItem(PREF_KEY); localStorage.removeItem(BACKUP_KEY);
-    turnOffSync();
+    turnOffSync(); rewindWhatsapp(true);
     if (isShadchan) localStorage.setItem(PREF_KEY, JSON.stringify({ mode: 'shadchan', theme: 'dark', darkDefaultV1: true }));
   } catch {}
   if (reseed) await init(); else await setMeta('seeded', { at: now(), count: 0 });
