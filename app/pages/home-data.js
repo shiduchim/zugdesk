@@ -145,7 +145,7 @@ export const firstSentence = (text) => (text.trim().split(/[.!?\n]/)[0] || '').t
 // in every linked contact / person history.
 // The record of what came in from Claude (the whole block, or an update that fits no shidduch).
 // Owner request: never among the notes on Home, only in History (and on the person's own Notes tab).
-export const fromClaude = (n) => !!n.fromClaude || /^From Claude · /.test(n.title || '');
+export const fromClaude = (n) => !!n.fromClaude || /^From Claude · |^(Date|Update): .+ and .+/.test(n.title || ''); // titles older versions gave them
 
 export function buildHistory(D, extra) {
   const rows = [];
