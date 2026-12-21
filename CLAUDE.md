@@ -61,6 +61,7 @@ Keep labels unique and stable; give every new element one.
 - **No plus signs (+) anywhere visible** in the app: no + icons, no "+ Add" labels, no + in phone numbers (use 00 for country codes). Use words like "Add" or "New".
 - End of every stage: update ROADMAP.md, commit, push, and create the PR without being asked.
 - The owner prefers step-by-step, plain-language instructions for anything they must do themselves.
+- Claude's updates (Drive "ZugDesk inbox") are added by themselves after a Sync, no taps; only uncertain ones wait on Home. Their record shows in History, never among the notes on Home.
 
 ## Tweak mode (after Stage 8)
 

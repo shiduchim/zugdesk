@@ -108,20 +108,21 @@ Status: recorded for future phase. No second app-wide skin, no Game/Neon recreat
 ## Session handoff
 _Live notes for /handoff. Everything above this section is the fixed spec: do not edit it._
 
-_Last updated: 2026-12-21 (Claude's updates add themselves)_
+_Last updated: 2026-12-21 (v0.11.6)_
 
-### Done
-- v0.11.0 and the Fable-list polish merged (PR shiduchim/zugdesk#32).
-- WhatsApp F1–F4 (function, `js/wa.js`, `js/wa-route.js`, tests, Google guide).
-- WhatsApp O1–O2: Messages page (6th place right after Home; My Profile stays) and Settings → WhatsApp; Meta guide `spec/whatsapp/meta-setup.md`; test `tests/whatsapp/pages.mjs`. WhatsApp is still off until the owner switches it on.
+### Done (on the session branch, all in the open PR shiduchim/zugdesk#34, not merged; the phone link already has it)
+- WhatsApp F1–F4 and O1–O2 (Messages page, Settings → WhatsApp). Still off until the owner switches it on.
+- v0.11.4–0.11.6: Claude's updates add themselves after a Sync; dates with someone new start the shidduch; what comes from Claude is in History, not on Home; ended shidduchim show "Reason: …". Details: `spec/shadchan/build-notes.md`, "What S8b added".
 
-- v0.11.4: Claude's updates add themselves after a Sync, dates with a new person go straight to Shidduchim. The inbox works on the owner's real Google (a file was collected 21 Dec).
-
-### In progress
-- Owner: paste the new Claude instructions (format 5) into the ZugDesk project; check the first self-added update on the phone.
+### In progress: not confirmed on the owner's phone
+- Two files wait in Drive "ZugDesk inbox": "… dates again" and "… reason" (21 Dec, one person: three dates, No, reason). The first try was probably added by the old version, which made only notes. Expected after reopening (Settings says 0.11.6) and Sync: Ended goes from 2 to 3, with the reason on the card. Files move to "Done" one Sync later.
+- If she is missing: ask for a screenshot of Home (the "Claude sent …" line says why it waits). Do not send the dates again before checking: is the file still in the inbox, and was it taken by the computer?
+- The owner has not yet answered: the reason for the other ended shidduch that has none; exact days / times and the shadchan for the new one; whether own notes should leave Home too.
 
 ### Next
+- Owner: paste the new Claude instructions (format 5, Settings → Claude instructions) into the ZugDesk project.
+- Owner says when to merge PR 34.
 - Owner, on a computer: `spec/whatsapp/setup.md` (Google, parts 1–6) and `spec/whatsapp/meta-setup.md` (Meta test number). Then Settings → WhatsApp → Test the connection, switch on, send "Hello" to the test number.
-- Not tested, needs the real accounts: real Google (Firestore, Cloud Storage), real Meta, and the pages on the real phone.
+- Not tested, needs the real accounts: real Google (Firestore, Cloud Storage), real Meta, and the WhatsApp pages on the real phone.
 - Then Opus: O3 (Home count, Messages button on a contact, notifications), O4–O7 from the plan.
 - Held until the owner asks: `[Change]`, S9c.
