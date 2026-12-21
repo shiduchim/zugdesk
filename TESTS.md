@@ -45,6 +45,7 @@
 - Only one [Shadchan] in a paste: every single with no Shadchan line is pre-linked to her ("Shadchan: Larisa (only shadchan in this paste)"), Change still works. Two shadchanim: nothing pre-filled.
 - [Update] / [Date] (step 3, FORMAT_VERSION 2 adds `Who:` / `Answer:`), in **both** modes: a Pair that names one shidduch preselects it ("Is this the shidduch?"); `Who: Moshe` + `Answer: Yes` preselects that side and Yes; Add writes "From Claude: …" to its History, records the answer (No ends it) and a [Date] becomes Date N (Arranged, or Happened if the time passed; in Shadchan Mode it marks both Yes). Unknown names say "No shidduch found" and stay a note; "Only a note" keeps it out of the shidduch. Undo puts the shidduch back exactly (answers, dates, History, singles' status).
 - Claude's updates add themselves (v0.11.4): `node tests/inbox/auto.mjs` (made-up names). After a Sync, with no tap: a new single; dates + No for someone without a shidduch start one and land in Shidduchim → Ended; days / times not given stay empty, never invented; nothing doubled; anything uncertain waits on Home with the reason; Undo; "Ask me before adding" in Settings. The record of the block is in History, never among the notes on Home.
+- An ended shidduch shows "Reason: …" on its card in Ended and on its page (v0.11.6). The Text of Claude's No becomes that reason; a later No with Text fills an empty reason and never replaces one.
 
 ## Manual (I check on my phone)
 - [ ] Sync with a file waiting in "ZugDesk inbox": it is added with no tap, and shows in the right place

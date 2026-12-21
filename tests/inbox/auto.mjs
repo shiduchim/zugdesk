@@ -36,6 +36,7 @@ Status: Happened
 Pair: Me and דבורה
 Who: דבורה
 Answer: No
+Text: Wants a city
 END`;
 try {
   const ctx = await browser.newContext({ viewport: { width: 360, height: 760 }, serviceWorkers: 'block' });
@@ -99,6 +100,16 @@ try {
   const d3 = (await all()).dateEvents.find(x => x.n === 3);
   assert.deepEqual([d3.when, d3.feedback], ['2026-01-15', 'Nice talk']);
   step('a day without a time is kept when the date is edited');
+
+  assert.equal(d.tries[0].endedReason, 'Wants a city');
+  await go('#/shidduchim'); await page.click('text=Ended'); await page.waitForSelector('text=Reason: Wants a city'); await shot('ended');
+  await page.evaluate(async () => { const t = (await S.tries.list())[0]; await S.tries.save({ ...t, endedReason: '' }); });
+  const LATE = 'ZUGDESK 5\n[Update]\nPair: Me and דבורה\nWho: דבורה\nAnswer: No\nText: Too far\nEND';
+  await send('r1', LATE); assert.equal((await all()).tries[0].endedReason, 'Too far'); assert.equal(await line(), null);
+  await send('r1b', LATE); assert.equal(await line(), null); // the same reason twice: quiet
+  await send('r2', LATE.replace('Too far', 'Other')); assert.equal((await all()).tries[0].endedReason, 'Too far');
+  await page.evaluate(() => IB.finish(['r2']));
+  step('the reason shows in Ended; a late reason fills an empty one only');
 
   await send('f3', DATES); // new file, shidduch already ended
   assert.equal((await all()).dateEvents.length, 3);

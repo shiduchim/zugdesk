@@ -208,6 +208,17 @@ export async function endTry(m, { endedBy = 'unknown', reason = '', source = '',
   return { undo };
 }
 
+// The reason, learned after it ended: only fills an empty one, never replaces yours.
+export async function addEndReason(m, reason, source = '') {
+  const t = m.cur.t;
+  if (t.phase !== 'ended' || t.endedReason || !reason.trim()) return null;
+  const t2 = { ...t, endedReason: reason.trim() };
+  await store.tries.save(t2);
+  await log(t2, `Reason: ${reason.trim()}`, { source, kind: 'ended' });
+  await touch(m.o, t2, 'ended');
+  return true;
+}
+
 export async function markRefs(m) {
   const t = m.cur.t;
   if (t.refsChecked || t.phase === 'ended') return null;

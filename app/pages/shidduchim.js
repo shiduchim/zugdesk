@@ -144,7 +144,7 @@ function cardSummary(m, mode) {
       statusRow(m, mode),
       bar(t, m.cur.dates, { dim: st === 'ended' }),
       st === 'progress' ? h('div', { class: 'sh-barhint', dir: 'auto', 'data-id': 'shidduchim.next' }, progressNext(m)) : null,
-      st === 'ended' && t.endedReason ? h('div', { class: 'sh-barhint', dir: 'auto' }, t.endedReason) : null));
+      st === 'ended' && t.endedReason ? h('div', { class: 'sh-barhint', dir: 'auto', 'data-id': 'shidduchim.ended-reason' }, 'Reason: ' + t.endedReason) : null));
 }
 
 const openHref = (m) => `#/shidduchim/${encodeURIComponent(m.o.id)}${m.lane === 'progress' ? '/dates' : ''}`; // dating couples open on Dates

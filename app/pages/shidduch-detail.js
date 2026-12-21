@@ -79,7 +79,7 @@ function overview(m) {
   const recent = m.cur.events.slice(0, 3);
   return [
     summ.next ? h('div', { class: 'sh-overview-title', 'data-id': 'shidduch.summary' }, h('p', { dir: 'auto' }, summ.next)) : null,
-    st === 'ended' ? h('div', { class: 'sh-endpanel', 'data-id': 'shidduch.ended' }, h('strong', { dir: 'auto' }, `Ended by ${sh.endedByName(m, t)}`), t.endedReason ? h('p', { dir: 'auto' }, t.endedReason) : null) : null,
+    st === 'ended' ? h('div', { class: 'sh-endpanel', 'data-id': 'shidduch.ended' }, h('strong', { dir: 'auto' }, `Ended by ${sh.endedByName(m, t)}`), t.endedReason ? h('p', { dir: 'auto', 'data-id': 'shidduch.ended-reason' }, 'Reason: ' + t.endedReason) : null) : null,
     h('div', { class: 'sh-people', 'data-id': 'shidduch.people' }, personCard(m, 'me'), personCard(m, 'them')),
     U.reporter ? reporterBox() : null,
     h('div', { class: 'sh-underpeople', 'data-id': 'shidduch.shadchan' },

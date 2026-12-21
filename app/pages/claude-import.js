@@ -64,7 +64,7 @@ Rules:
 11. A promise to do something later ("she will send me the profile tomorrow") is a [To do] with its date.
 12. In [Update], write Answer only when my note says someone answered.
 13. When I say "send it to ZugDesk" (and you can use my Google Drive): make a NEW plain text file in my Drive folder "ZugDesk inbox", named "ZugDesk update" and today's date, whose whole text is the block from ZUGDESK ${FORMAT_VERSION} to END. Never change or delete any other file, and never edit my ZugDesk sheet. Then tell me in one line that it is in the inbox. To check who is already in my app, read the file "ZugDesk for Claude" in the folder "ZugDesk".
-14. Someone I already met: write one [Date] for each meeting, in order, with Pair: Me and the name, and Status: Happened, also when the single is new. If I did not give the time, write only the day. If I did not give the day, write only my words in brackets. If it ended, add an [Update] with Who and Answer: No. The app then puts it in Shidduchim by itself.`;
+14. Someone I already met: write one [Date] for each meeting, in order, with Pair: Me and the name, and Status: Happened, also when the single is new. If I did not give the time, write only the day. If I did not give the day, write only my words in brackets. If it ended, add an [Update] with Who, Answer: No and, in Text, the reason (only if I said it). The app then puts it in Shidduchim by itself.`;
 
 // ---------- reading the block ----------
 const SECTIONS = {
@@ -277,6 +277,9 @@ function markStarts(model) {
 }
 // Off when its single is switched off: then the date or update is kept as a note, like before.
 const starts = (c) => !!c.start && (!c.start.card || (c.start.card.include && c.start.card.action !== 'skip'));
+// A No with words, for a shidduch that this same side already ended without a reason: it only adds the reason.
+const fillsReason = (c, mm) => !isShadchan && c.type === 'update' && c.answer === 'no' && !!c.body && !!c.side
+  && mm.cur.t.phase === 'ended' && [undefined, null, '', noPlus(c.body)].includes(mm.cur.t.endedReason) && mm.cur.t.endedBy === c.side;
 const goodDay = (c) => /^\d{4}-\d{2}-\d{2}$/.test(c.due || '');
 // Enough to save a date: day and time, or (Single Mode) a meeting that already happened, even without the exact day.
 const whenOk = (c) => (goodDay(c) && !!c.time) || (!isShadchan && c.status === 'Happened');
@@ -722,10 +725,15 @@ async function saveAll(m, text) {
     cand.personIds.forEach(id => allP.add(id));
     // A meeting without the exact time keeps your words with the date itself.
     const loose = c.type === 'date' && !(goodDay(c) && c.time) && whenOk(c);
-    if (c.body && !loose && !(c.start && c.type === 'date')) { await D.addNote(mm, 'From Claude: ' + noPlus(c.body)); mm = await loadSh(c.target); }
+    // Single Mode: the words of a No are the reason it ended (shown on the card), also when it ended before without one.
+    const why = !isShadchan && isNo(c) ? noPlus(c.body) : '';
+    const late = why && fillsReason(c, mm);
+    if (late) await sh.addEndReason(mm, why);
+    const asReason = late || (why && c.side && mm.cur.t.phase !== 'ended');
+    if (c.body && !asReason && !loose && !(c.start && c.type === 'date')) { await D.addNote(mm, 'From Claude: ' + noPlus(c.body)); mm = await loadSh(c.target); }
     const open = isShadchan ? sd.isOpen(mm.cur.t) : mm.cur.t.phase !== 'ended';
     if (c.type === 'update' && open && c.answer && c.side) {
-      if (c.answer === 'no') await D.endTry(mm, { endedBy: c.side, saidNo: true });
+      if (c.answer === 'no') await D.endTry(mm, { endedBy: c.side, saidNo: true, ...(why ? { reason: why } : {}) });
       else await D.setAnswer(mm, c.side, isShadchan ? c.answer : c.answer[0].toUpperCase() + c.answer.slice(1));
     }
     if (c.type === 'date' && open && whenOk(c)) {
@@ -816,6 +824,8 @@ async function unsure(m) {
       const cand = c.target ? c.matches.find(x => x.id === c.target) : c.start?.cand;
       const who = c.pair.filter(n => !isMe(n)).join(' and ') || 'this update';
       if (!cand) return `It is not clear which shidduch ${who} is.`;
+      const mm = c.target && dates.find(x => x.o.id === c.target);
+      if (mm && fillsReason(c, mm)) continue;
       if (!cand.open && (c.type === 'date' || c.answerRaw)) return `The shidduch with ${who} has already ended.`;
       if (c.type === 'update' && c.answerRaw && (!c.answer || !c.side)) return `The answer about ${who} is not clear.`;
       if (c.type === 'date') {
