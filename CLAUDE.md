@@ -17,7 +17,7 @@ The owner is not a programmer and tests on a phone. They send short change reque
 | `spec/whatsapp/` · `app/whatsapp/` · `tests/whatsapp/` | WhatsApp inside ZugDesk: `plan.md` (**read before any WhatsApp stage**; its "What F1–F4 built" section is the reference), the owner's Google function (pasted by the owner; not part of the app's pages), and its tests | Run the tests in TESTS.md after any change there |
 
 **Reminder for later:** S8a, S8b (small form) and S9a, S9b are built: see `spec/shadchan/build-notes.md` sections 12 and 13 ("What … added").
-Held until the owner asks: S8b's "Add at once" switch and `[Change]` (after the inbox works on the real phone), S9c.
+Held until the owner asks: S8b's `[Change]` (after the inbox works on the real phone), S9c.
 
 Spec files: `00-overview` · `build-handoff` (architecture + acceptance rules — read for every build stage) ·
 `home` · `contacts` · `add-person` (also Add Shadchan) · `offers-cards` · `shidduchim` · `my-profile` ·

@@ -66,20 +66,24 @@ export function summary(t, dates) {
 }
 
 // ---------- friendly dates (spec SH-03: "Oct 7 · 7:00 PM", never raw 2026-10-07 / 19:00) ----------
+const DAY_ONLY = /^(\d{4})-(\d{2})-(\d{2})$/; // the day is known, the time is not: never show an invented time
+const dayOnly = (x) => { const m = DAY_ONLY.exec(x); return m ? new Date(+m[1], +m[2] - 1, +m[3]).toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric', year: +m[1] === new Date().getFullYear() ? undefined : 'numeric' }) + ' · time not set' : ''; };
 export function whenNice(x) {
   if (!x) return 'Time not set';
+  if (DAY_ONLY.test(x)) return dayOnly(x);
   const d = new Date(x); if (isNaN(d)) return x;
   const sameYear = d.getFullYear() === new Date().getFullYear();
   return d.toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric', year: sameYear ? undefined : 'numeric' }) + ' · ' + d.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' });
 }
 export function dateTime(x) {
   if (!x) return '';
+  if (DAY_ONLY.test(x)) return dayOnly(x);
   const d = new Date(x); if (isNaN(d)) return x;
   return d.toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' }) + ' · ' + d.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' });
 }
 // datetime-local input value from a stored "when"
 export function toLocalInput(x) {
-  if (!x) return '';
+  if (!x || DAY_ONLY.test(x)) return ''; // no time yet: the form starts empty and keeps the saved day until one is chosen
   const d = new Date(x); if (isNaN(d)) return '';
   const p = (n) => String(n).padStart(2, '0');
   return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}T${p(d.getHours())}:${p(d.getMinutes())}`;

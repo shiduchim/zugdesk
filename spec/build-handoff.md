@@ -108,18 +108,20 @@ Status: recorded for future phase. No second app-wide skin, no Game/Neon recreat
 ## Session handoff
 _Live notes for /handoff. Everything above this section is the fixed spec: do not edit it._
 
-_Last updated: 2026-11-30 (WhatsApp O1–O2 built)_
+_Last updated: 2026-12-21 (Claude's updates add themselves)_
 
 ### Done
 - v0.11.0 and the Fable-list polish merged (PR shiduchim/zugdesk#32).
 - WhatsApp F1–F4 (function, `js/wa.js`, `js/wa-route.js`, tests, Google guide).
 - WhatsApp O1–O2: Messages page (6th place right after Home; My Profile stays) and Settings → WhatsApp; Meta guide `spec/whatsapp/meta-setup.md`; test `tests/whatsapp/pages.mjs`. WhatsApp is still off until the owner switches it on.
 
+- v0.11.4: Claude's updates add themselves after a Sync, dates with a new person go straight to Shidduchim. The inbox works on the owner's real Google (a file was collected 21 Dec).
+
 ### In progress
-- Owner (from before): update the script on the PC to v3; paste the new Claude instructions; real round (PC → phone, Claude inbox).
+- Owner: paste the new Claude instructions (format 5) into the ZugDesk project; check the first self-added update on the phone.
 
 ### Next
 - Owner, on a computer: `spec/whatsapp/setup.md` (Google, parts 1–6) and `spec/whatsapp/meta-setup.md` (Meta test number). Then Settings → WhatsApp → Test the connection, switch on, send "Hello" to the test number.
 - Not tested, needs the real accounts: real Google (Firestore, Cloud Storage), real Meta, and the pages on the real phone.
 - Then Opus: O3 (Home count, Messages button on a contact, notifications), O4–O7 from the plan.
-- Held until the owner asks: "Add at once", `[Change]`, S9c.
+- Held until the owner asks: `[Change]`, S9c.

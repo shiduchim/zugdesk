@@ -214,7 +214,7 @@ function dateForm(m) {
   const fbPend = VP[vk] || (VP[vk] = {});
   return h('form', { class: 'sh-formbox', 'data-id': 'shidduch.date-form', onSubmit: async (e) => {
     e.preventDefault();
-    await sh.saveDate(m, d, { when: when.value, where: where.value, status: stat, feedback: feedback.value, audioIds: await savePending(fbPend) });
+    await sh.saveDate(m, d, { when: when.value || (d?.when && !sh.toLocalInput(d.when) ? d.when : ''), where: where.value, status: stat, feedback: feedback.value, audioIds: await savePending(fbPend) });
     U.dateEdit = null; toast('Date saved');
   } },
     h('h3', {}, isNew ? 'Arrange a date' : `Edit Date ${n}`),

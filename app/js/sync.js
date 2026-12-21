@@ -194,7 +194,11 @@ export function start({ notify = null } = {}) {
 // Claude's updates (S8b): one small question to the script; never stops a Sync.
 export function checkInbox() {
   if (!AVAILABLE) return Promise.resolve({ ok: false });
-  return import('./inbox.js').then(m => m.check()).catch(e => { console.error(e); return { ok: false }; });
+  return import('./inbox.js').then(async (m) => {
+    const r = await m.check();
+    if (m.pending().length && !m.askFirst()) await (await import('../pages/claude-import.js')).autoAdd(m);
+    return r;
+  }).catch(e => { console.error(e); return { ok: false }; });
 }
 
 // Called by devsync after each good round (devices kept the same): send the sheet if something changed, then the inbox.

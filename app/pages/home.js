@@ -4,7 +4,7 @@
 import * as store from '../js/store.js';
 import { h, icon, toast, sheet, confirmDialog, promptText, swipeTabs } from '../js/ui.js';
 import * as N from './notes-data.js';
-import { nameIndex, recognize, firstSentence, buildHistory, openFollowUps } from './home-data.js';
+import { nameIndex, recognize, firstSentence, buildHistory, fromClaude, openFollowUps } from './home-data.js';
 import { offerForPerson, setAnswer, endTry } from './shidduch-data.js';
 import { recordInterest } from './idea-flow.js';
 import { MODE, MODES, isShadchan, switchMode } from '../js/mode.js';
@@ -76,7 +76,8 @@ function drawBackup() {
     h('button', { type: 'button', class: 'linkish', 'data-id': 'home.backup-now', onClick: () => import('./backup-sheet.js').then(m => m.exportSheet()) }, 'Back up now')));
 }
 
-// S8b: "Claude sent 2 updates" → the usual preview with Add all. Nothing changes before that tap.
+// S8b: Claude's updates are added by themselves after a Sync (claude-import.js autoAdd). This line shows only what
+// still waits: the owner chose "Ask me first", or something in it is not certain (then it says why).
 async function drawInbox() {
   const IB = await import('../js/inbox.js');
   const paint = () => {
@@ -85,8 +86,9 @@ async function drawInbox() {
     if (bad) toast(`${bad} file${bad === 1 ? '' : 's'} in “ZugDesk inbox” could not be read (not a text file).`, 6000);
     const items = IB.pending();
     if (!items.length) { els.inbox.replaceChildren(); return; }
+    const why = [...new Set(items.map(x => x.why).filter(Boolean))].join(' ');
     els.inbox.replaceChildren(h('div', { class: 'home-inbox', 'data-id': 'home.claude-inbox' },
-      h('span', {}, `Claude sent ${items.length} update${items.length === 1 ? '' : 's'}.`),
+      h('span', { dir: 'auto' }, `Claude sent ${items.length} update${items.length === 1 ? '' : 's'}.${why ? ' ' + why : ''}`),
       h('button', { type: 'button', class: 'linkish', 'data-id': 'home.claude-inbox-open', onClick: () => openInbox(IB) }, 'Check and add')));
   };
   unsubInbox && unsubInbox();
@@ -95,7 +97,7 @@ async function drawInbox() {
 }
 async function openInbox(IB) {
   const items = IB.pending();
-  if (!items.length) return;
+  if (!items.length || CI.autoBusy()) return;
   const ids = items.map(x => x.id);
   const r = await CI.openImport(IB.combined(items, CI.FORMAT_VERSION), { inbox: { count: items.length } });
   if (r === 'discard') { IB.finish(ids); toast('Thrown away. Nothing was added.'); }
@@ -487,9 +489,10 @@ function tabCounts() {
 // Home shows MY notes by default: notes not about a person (owner request, tweak mode).
 // Notes about a person live on that person's Notes tab; "All" shows them here too.
 const aboutPerson = (n) => (n.personIds || []).length > 0;
-function shownNotes() { return U.allNotes ? D.notes : D.notes.filter(n => !aboutPerson(n) || n.id === U.expanded); }
+// What came in from Claude is in History only; it shows here just while it is opened from there.
+function shownNotes() { return D.notes.filter(n => n.id === U.expanded || (!fromClaude(n) && (U.allNotes || !aboutPerson(n)))); }
 function drawNotes() {
-  const list = shownNotes(), people = D.notes.filter(aboutPerson).length;
+  const list = shownNotes(), people = D.notes.filter(n => aboutPerson(n) && !fromClaude(n)).length;
   const pinned = list.filter(n => n.pinned), other = list.filter(n => !n.pinned);
   els.notes.innerHTML = '';
   els.notes.append(secHead('Notes', U.allNotes ? 'All Notes' : 'My Notes', list.length, 'home.notes-head'));
