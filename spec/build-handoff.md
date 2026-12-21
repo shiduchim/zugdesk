@@ -114,9 +114,8 @@ _Last updated: 2026-12-21 (v0.11.6)_
 - WhatsApp F1–F4 and O1–O2 (Messages page, Settings → WhatsApp). Still off until the owner switches it on.
 - v0.11.4–0.11.6: Claude's updates add themselves after a Sync; dates with someone new start the shidduch; what comes from Claude is in History, not on Home; ended shidduchim show "Reason: …". Details: `spec/shadchan/build-notes.md`, "What S8b added".
 
-### In progress: not confirmed on the owner's phone
-- Two files wait in Drive "ZugDesk inbox": "… dates again" and "… reason" (21 Dec, one person: three dates, No, reason). The first try was probably added by the old version, which made only notes. Expected after reopening (Settings says 0.11.6) and Sync: Ended goes from 2 to 3, with the reason on the card. Files move to "Done" one Sync later.
-- If she is missing: ask for a screenshot of Home (the "Claude sent …" line says why it waits). Do not send the dates again before checking: is the file still in the inbox, and was it taken by the computer?
+### In progress
+- Confirmed by the owner on the phone (21 Dec): the ended shidduch shows its reason after a Sync.
 - The owner has not yet answered: the reason for the other ended shidduch that has none; exact days / times and the shadchan for the new one; whether own notes should leave Home too.
 
 ### Next
