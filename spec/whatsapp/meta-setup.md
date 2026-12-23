@@ -64,6 +64,8 @@ Now finish the Google guide part 6 (all settings in) and click **Deploy** there.
    Verify token: the word you made up (`WA_VERIFY_TOKEN`).
 3. **Verify and save**. If it fails: see the table at the end.
 4. **Webhook fields** → **Manage** → find **messages** → **Subscribe**.
+5. Put the app in **Live** mode (switch at the top, or **Publish** in the left menu). Meta says some webhooks are not
+   sent while an app is in **Dev** mode. If it asks for a privacy policy address, stop and ask me: I will make a small page for it.
 
 ## Step 8: test it
 1. ZugDesk → **Settings → WhatsApp** → **Connection** → paste the `.run.app` address →
@@ -75,8 +77,9 @@ Now finish the Google guide part 6 (all settings in) and click **Deploy** there.
 4. Or: Settings → WhatsApp → **Send a test message** → type your own number (`00972…`). Meta's "Hello World" arrives.
 
 ## Cost
+- Answers count only within 24 hours of their last message. Without a card at Meta, answers simply stop after the 1,000.
 - Test number: free. No card needed at Meta for now.
-- Later, with your real number (a later stage): getting messages and answering within 24 hours is free;
+- Later, with your real number (a later stage): getting messages is free, and so are the first 1,000 answers each month (Meta's rule since 1 October 2026);
   a template after 24 hours costs about 4 cents, and ZugDesk always asks first.
 - The Google side has the 1 dollar alert from the Google guide, part 1.
 
@@ -87,5 +90,5 @@ Now finish the Google guide part 6 (all settings in) and click **Deploy** there.
 | "Verify and save" fails | The address must end in `/webhook`; the word must be exactly `WA_VERIFY_TOKEN`; the function must be deployed with that setting. |
 | Test the connection: "WhatsApp refused it" | The token is wrong or expired: step 5 again, paste into `WA_TOKEN`, Deploy. |
 | Test the connection: "Missing: …" | That setting is empty in the function (Google guide, part 6). |
-| A message from your phone does not show | Step 7.4: **messages** must be subscribed. Then Settings → WhatsApp → status line. |
+| A message from your phone does not show | Step 7.4: **messages** must be subscribed. Step 7.5: the app must be **Live**. Then Settings → WhatsApp → status line. |
 | A test message says "not in allowed list" | Step 4: add that number to the "To" list. |

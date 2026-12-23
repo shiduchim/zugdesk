@@ -35,6 +35,8 @@ const hex = (n) => [...crypto.getRandomValues(new Uint8Array(n))].map(b => b.toS
 // Messages in the bottom bar: only while WhatsApp is on and the switch says so.
 export function messagesInBar() { const c = getConfig(); return AVAILABLE && c.on && c.tab !== false; }
 export function ensureKey() { const c = getConfig(); return c.key || setConfig({ key: hex(32) }).key; }
+// The key made on another device (ZugDesk on the computer and on the phone must use the same one).
+export function useKey(k) { const key = String(k || '').trim(); if (!/^[0-9a-f]{64}$/i.test(key)) return false; setConfig({ key, error: '' }); return true; }
 export function newKey() { return setConfig({ key: hex(32) }).key; }
 export const cleanAddress = (s) => String(s || '').trim().replace(/\/+$/, '');
 // A Cloud Run address. (A local address is accepted too: the automatic tests use one.)
@@ -63,6 +65,8 @@ export const MESSAGES = {
   window: 'More than 24 hours since their last message: a normal reply cannot be sent. Ask them to message you, or send a template.',
   number: 'This number needs its country code (for example 00972…).',
   empty: 'Nothing to send.',
+  long: 'This message is too long for WhatsApp (over 4,096 letters). Send it in two parts.',
+  bigPicture: 'This picture is too big for WhatsApp (over 5 MB) and could not be made smaller.',
 };
 export class WaError extends Error {
   constructor(code, detail = '') { super(detail || code); this.code = code; }
@@ -194,12 +198,25 @@ async function doPull() {
     }
     busy = false;
     setConfig({ lastAt: store.now(), error: '' });
+    fetchLeftFiles().catch(() => {});
     return { ok: true, changed };
   } catch (e) {
     busy = false;
     const text = errorText(e);
     setConfig({ error: e.code === 'unreachable' || e.code === 'timeout' ? '' : text }); // a passing gap in the internet is not shown as a problem
     return { ok: false, text };
+  }
+}
+
+// Meta keeps a received file for only 7 days. One the function could not fetch at once (big, or a slow moment)
+// is asked for now, so it is safely in the owner's storage even if nobody opens it. Once per file while the app is open.
+const asked = new Set();
+async function fetchLeftFiles() {
+  const from = new Date(Date.now() - 7 * 86400000).toISOString();
+  const left = (await store.waMessages.list()).filter(m => m.dir === 'in' && m.media && !m.media.stored && m.at > from && !asked.has(m.id));
+  for (const m of left.slice(0, 3)) {
+    asked.add(m.id);
+    try { await call('/api/media', { query: { id: m.id }, blob: true }); } catch {}
   }
 }
 
@@ -211,6 +228,23 @@ export function sendTypeFor(mime) {
   if (m === 'video/mp4' || m === 'video/3gpp') return 'video';
   if (['audio/aac', 'audio/mp4', 'audio/mpeg', 'audio/amr', 'audio/ogg'].includes(m)) return 'audio';
   return 'document';
+}
+const MAX_TEXT = 4096, MAX_CAPTION = 1024, MAX_PICTURE = 5 * 1024 * 1024; // Meta's limits
+// Meta takes only JPEG and PNG pictures up to 5 MB; phone photos are often bigger. Others become a smaller JPEG.
+async function fitPicture(file) {
+  const type = String(file.type || '').toLowerCase();
+  if (!type.startsWith('image/') || (['image/jpeg', 'image/png'].includes(type) && file.size <= MAX_PICTURE)) return file;
+  try {
+    const bmp = await createImageBitmap(file);
+    const k = Math.min(1, 2560 / Math.max(bmp.width, bmp.height));
+    const cv = document.createElement('canvas');
+    cv.width = Math.max(1, Math.round(bmp.width * k)); cv.height = Math.max(1, Math.round(bmp.height * k));
+    const cx = cv.getContext('2d');
+    cx.fillStyle = 'white'; cx.fillRect(0, 0, cv.width, cv.height); cx.drawImage(bmp, 0, 0, cv.width, cv.height);
+    const blob = await new Promise(ok => cv.toBlob(ok, 'image/jpeg', 0.88));
+    if (blob && blob.size <= MAX_PICTURE) return new File([blob], (file.name || 'Picture').replace(/\.\w+$/, '') + '.jpg', { type: 'image/jpeg' });
+  } catch {}
+  return file.size > MAX_PICTURE ? null : file;
 }
 const readUrl = (file) => new Promise((resolve, reject) => { const r = new FileReader(); r.onload = () => resolve(r.result); r.onerror = () => reject(r.error); r.readAsDataURL(file); });
 
@@ -229,6 +263,16 @@ export async function send(chatId, { text = '', file = null, template = null, re
   if (!AVAILABLE || !c.on) return { ok: false, code: 'off', text: MESSAGES.off };
   const to = toOf(chatId);
   if (!to || (!to.startsWith('u:') && !/^\d{7,15}$/.test(to))) return { ok: false, code: 'number', text: MESSAGES.number };
+  if (!template && String(text).length > MAX_TEXT) return { ok: false, code: 'long', text: MESSAGES.long };
+  if (file && !(file = await fitPicture(file))) return { ok: false, code: 'bigPicture', text: MESSAGES.bigPicture };
+  // WhatsApp has no words under audio, and only 1,024 letters under a file: the words then go as their own message.
+  if (file && !template && String(text).trim() && (sendTypeFor(file.type) === 'audio' || String(text).length > MAX_CAPTION)) {
+    const first = await send(chatId, { file, replyTo });
+    if (!first.ok) return first;
+    await new Promise(ok => setTimeout(ok, 5)); // a later time, so the order stays
+    const words = await send(chatId, { text });
+    return words.ok ? { ...first, done: words.done } : words;
+  }
   const type = template ? 'template' : file ? sendTypeFor(file.type) : 'text';
   if (type === 'text' && !String(text).trim()) return { ok: false, code: 'empty', text: MESSAGES.empty };
   if (type !== 'template' && !(await windowFor(chatId)).open) return { ok: false, code: 'window', text: MESSAGES.window };

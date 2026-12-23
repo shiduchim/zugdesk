@@ -83,6 +83,13 @@ export function waSection(fold, toggle) {
       wa.newKey(); copyText(wa.getConfig().key, 'New key copied. Paste it into the function settings as APP_KEY, then Deploy.');
     } }, 'Make a new key'));
 
+  // The computer and the phone must hold the same key: made on one, pasted on the other.
+  const otherKey = h('input', { class: 'input', type: 'password', autocomplete: 'off', spellcheck: 'false', dir: 'ltr', placeholder: 'Paste the key here', 'data-id': 'settings.wa-other-key' });
+  const useKeyBtn = h('button', { class: 'btn', type: 'button', 'data-id': 'settings.wa-use-key', onClick: () => {
+    if (!wa.useKey(otherKey.value)) { toast('This is not a ZugDesk key. On the other device: Settings → WhatsApp → Connection → Copy key.', 6000); return; }
+    otherKey.value = ''; toast('Key saved. Now tap Test the connection.', 5000);
+  } }, 'Use this key');
+
   // A test message: Meta's ready-made "hello_world" (the only message allowed before the person writes first).
   const number = h('input', { class: 'input', type: 'tel', inputmode: 'tel', dir: 'ltr', placeholder: '00972…', 'data-id': 'settings.wa-test-number' });
   const sendTest = h('button', { class: 'btn', type: 'button', 'data-id': 'settings.wa-test-send', onClick: async () => {
@@ -117,8 +124,10 @@ export function waSection(fold, toggle) {
     tabSwitch, ticksSwitch,
     h('details', { class: 'claude-text', 'data-id': 'settings.wa-connection' }, h('summary', {}, 'Connection'),
       h('label', { class: 'field' }, h('span', { class: 'note' }, 'Function address'), address),
-      h('p', { class: 'note' }, 'The key lets only this app use your function. Never paste it into a chat or an email.'),
+      h('p', { class: 'note' }, 'The key lets only this app use your function. Never send it in a chat or an email.'),
       keyBtns,
+      h('label', { class: 'field' }, h('span', { class: 'note' }, 'Already set up on another device? Paste its key'), otherKey),
+      h('div', { class: 'btn-row' }, useKeyBtn),
       h('div', { class: 'btn-row' }, testBtn), testLine),
     h('details', { class: 'claude-text', 'data-id': 'settings.wa-test-msg' }, h('summary', {}, 'Send a test message'),
       h('p', { class: 'note' }, 'Sends Meta’s ready-made “Hello World” message. From the free test number it costs nothing; the number must be on Meta’s “To” list (up to 5 numbers).'),
@@ -127,5 +136,5 @@ export function waSection(fold, toggle) {
     h('details', { class: 'claude-text', 'data-id': 'settings.wa-steps' }, h('summary', {}, 'How to set it up'),
       h('p', { class: 'note' }, 'Once, on a computer, about an hour. The full step-by-step guides are in the ZugDesk project: spec/whatsapp/setup.md (Google) and spec/whatsapp/meta-setup.md (Meta). Ask Claude to show them to you.'),
       h('ol', { class: 'online-steps' }, STEPS.map(s => h('li', {}, s))),
-      h('p', { class: 'note' }, 'Cost: getting messages and answering within 24 hours is free. After 24 hours, ZugDesk first offers a free SMS; a template costs about 4 cents and always asks first.')));
+      h('p', { class: 'note' }, 'Cost: getting messages is free, and so are your first 1,000 answers each month (within 24 hours of their message). After 24 hours, ZugDesk first offers a free SMS; a template costs about 4 cents and always asks first.')));
 }

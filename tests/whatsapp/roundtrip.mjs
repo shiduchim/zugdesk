@@ -139,6 +139,32 @@ try {
   assert.deepEqual([sentFile.status, sentFile.type, sentFile.media.name, sentFile.upload, meta.got.messages.at(-1).document.filename, meta.got.lastUploadBytes > 19], ['sent', 'document', 'My profile.pdf', undefined, 'My profile.pdf', true]);
   step('a file is uploaded and sent as a document');
 
+  // 10b. Meta's limits: words with audio go as their own message, a big photo is made smaller, a long text is stopped.
+  const lim = await run(async (cid) => {
+    const n0 = (await T.wa.messagesFor(cid)).length;
+    const a = await T.wa.send(cid, { text: 'Words with the audio', file: new File(['x'], 'a.mp3', { type: 'audio/mpeg' }) }); await a.done;
+    const cv = document.createElement('canvas'); cv.width = 3000; cv.height = 2000; cv.getContext('2d').fillRect(0, 0, 3000, 2000);
+    const png = await new Promise(ok => cv.toBlob(ok, 'image/png'));
+    const big = new File([png, new Uint8Array(6 * 1024 * 1024)], 'photo.png', { type: 'image/png' }); // padding after the picture's end
+    const p = await T.wa.send(cid, { text: 'A photo', file: big }); await p.done;
+    const pic = await T.store.waMessages.get(p.message.id);
+    const long = await T.wa.send(cid, { text: 'x'.repeat(4097) });
+    const broken = await T.wa.send(cid, { file: new File([new Uint8Array(6 * 1024 * 1024)], 'b.jpg', { type: 'image/jpeg' }) });
+    return { added: (await T.wa.messagesFor(cid)).length - n0, pic: [pic.status, pic.type, pic.media.mime, pic.media.name, pic.media.size < 5 * 1024 * 1024], long: long.code, broken: broken.code };
+  }, known.id);
+  assert.deepEqual(lim, { added: 3, pic: ['sent', 'image', 'image/jpeg', 'photo.jpg', true], long: 'long', broken: 'bigPicture' });
+  assert.deepEqual(meta.got.messages.slice(-3).map((m) => [m.type, m.text ? m.text.body : (m[m.type].caption || '')]), [['audio', ''], ['text', 'Words with the audio'], ['image', 'A photo']]);
+  step('audio with words, a photo over 5 MB and a too long text follow WhatsApp\'s limits');
+
+  // 10c. A file Meta could not hand over at first is fetched after the next check, without opening it.
+  await meta.incoming(KNOWN, 'Chana G', { type: 'document', document: { id: 'LATE1', mime_type: 'application/pdf', filename: 'Late.pdf' } });
+  meta.addMedia('LATE1', Buffer.from('%PDF late'), 'application/pdf');
+  await run(() => T.wa.pull());
+  let late1 = null;
+  for (let i = 0; i < 50 && !(late1 && late1.media.stored); i++) { await page.waitForTimeout(100); await run(() => T.wa.pull()); late1 = await run(async (cid) => (await T.wa.messagesFor(cid)).find(m => m.media && m.media.name === 'Late.pdf'), known.id); }
+  assert.equal(late1.media.stored, true);
+  step('a file that did not come at once is fetched by itself');
+
   // 11. Backup, Replace-import and Reset know the new stores.
   const counts = await run(async () => {
     const n = (await T.store.waMessages.list()).length;

@@ -11,6 +11,15 @@ Read this file only, plus the code files a step names. Do not read source/, othe
 - Bottom bar (owner decided 30 Nov 2026): Messages is a **6th place right after Home**; My Profile stays (needed to send the profile). Settings → WhatsApp → "Show Messages in the bottom bar" (on by default) can take it out.
 - Single Mode first (like S8a). Shadchan Mode later.
 
+## Not getting blocked (checked 23 Dec 2026 on Meta's own pages; read before O5, O6, O7)
+- **Meta's business policy lists "Dating services" as not allowed** on the WhatsApp Business Platform ("Businesses may not transact in or facilitate online dating services"). It does not name shadchanus or one person's own search, so whether it covers this is unclear. Meta decides, and can close the account and refuse later ones. The owner knows (23 Dec: "looking for a shidduch for myself").
+- So: **the owner's real number does not move to the API for now.** Test number first; if it goes further, a **separate, spare number** that can be lost. O6 only after the owner says yes to this risk. Shadchan Mode (arranging for others) is closer to the ban: not on the API.
+- Ordinary WhatsApp does not use this API. Lowest risk: keep it, and bring profiles into ZugDesk by Share (O4 works without the API).
+- Meta's rule for writing first: they gave you the number **and** agreed to get WhatsApp messages from you, and only with an approved template. Finding a number in a list is neither. **O7 (auto contact) is advised against**; first contact stays by hand in the owner's CRM (suggested to the owner, not yet confirmed).
+- Answer people who wrote first; no copy-paste of one text to many; stop at once when asked; never ask for ID or bank numbers. A new account may start chats with 250 people a day: a ceiling, not a goal.
+- Price since 1 Oct 2026: received messages free; answers within 24 h free for the first 1,000 a month per number, then paid. With no card at Meta, answers stop after the 1,000. Templates are paid.
+- Meta keeps received files 7 days: the app asks for missing ones by itself (`fetchLeftFiles` in wa.js).
+
 ## Architecture
 ```
 Meta Cloud API ⇄ Google Cloud Run function (me-west1, owner's project) ⇄ ZugDesk (pull on open + every minute while open; web push)
@@ -78,6 +87,7 @@ Meta: `GET/POST /webhook`. App (header `X-ZugDesk-Key`): `GET /api/ping[?check=1
 **Not tested (needs real accounts):** the 40 lines that talk to real Firestore and Cloud Storage (`realDeps` in index.js), the real Meta, the Google console steps in setup.md.
 
 ## Status
+- 23 Dec 2026: **rechecked** (v0.11.7). Fixed: SVG files opened inside the app, words under audio were lost, pictures over 5 MB, files lost after 7 days, "Meta busy" shown as refused, double send after a broken connection, no way to use one key on two devices. Meta guide: Live mode and new prices. See "Not getting blocked". Known and left: a message Meta delivers late, older than what was already read, does not count as unread.
 - 30 Nov 2026: plan written.
 - 30 Nov 2026: **F1–F4 built** (function, stores + wa.js, labels, tests). Nothing shows in the app yet: WhatsApp stays off until O2 gives it a Settings screen. Next: **O1, O2** (Opus). Ask the owner the bottom-bar question (see "Not decided yet") when starting O1.
 - 30 Nov 2026: **O1, O2 built.** `app/pages/messages.js/.css` (list `#/messages`, chat `#/messages/:chatId`), `app/pages/settings-wa.js` (Settings → WhatsApp), `spec/whatsapp/meta-setup.md` (Meta guide; setup.md links to it), test `tests/whatsapp/pages.mjs`.

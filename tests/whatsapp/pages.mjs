@@ -49,6 +49,13 @@ try {
   await page.click('[data-id="settings.wa-connection"] > summary');
   await page.fill('[data-id="settings.wa-address"]', fn.base);
   await page.press('[data-id="settings.wa-address"]', 'Tab');
+  // A key made on another device: a wrong one is refused, a right one is kept.
+  await page.fill('[data-id="settings.wa-other-key"]', 'not a key');
+  await page.click('[data-id="settings.wa-use-key"]');
+  assert.notEqual(await page.evaluate(() => T.wa.getConfig().key), 'not a key');
+  await page.fill('[data-id="settings.wa-other-key"]', 'ab'.repeat(32));
+  await page.click('[data-id="settings.wa-use-key"]');
+  assert.equal(await page.evaluate(() => T.wa.getConfig().key), 'ab'.repeat(32));
   await page.evaluate((k) => T.wa.setConfig({ key: k }), KEY); // the key the pretend function was given
   await page.click('[data-id="settings.wa-test-btn"]');
   await page.waitForFunction(() => /Connected/.test(document.querySelector('[data-id="settings.wa-test-result"]').textContent));
@@ -166,6 +173,16 @@ try {
   await page.waitForTimeout(300);
   assert.equal(outside.length, before);
   step('switched off again: five places, no request');
+
+  // A sent SVG can hold code: it is saved, never opened inside ZugDesk.
+  await page.evaluate(() => T.wa.setConfig({ on: true }));
+  meta.addMedia('SVG1', Buffer.from('<svg xmlns="http://www.w3.org/2000/svg"></svg>'), 'image/svg+xml');
+  await meta.incoming('972507770007', 'Svg Sender', { type: 'document', document: { id: 'SVG1', mime_type: 'image/svg+xml', filename: 'pic.svg' } });
+  await page.evaluate(() => T.wa.pull());
+  await go('#/messages/wac_972507770007');
+  const [dl] = await Promise.all([page.waitForEvent('download', { timeout: 5000 }), page.click('[data-id="messages.open-file"]')]);
+  assert.equal(dl.suggestedFilename(), 'pic.svg');
+  step('a file that could hold code is saved, not opened inside the app');
 
   assert.deepEqual(errors.filter((e) => !/Failed to load resource|net::ERR/.test(e)), []);
   assert.deepEqual(outside.filter((u) => !u.startsWith(fn.base)), []);

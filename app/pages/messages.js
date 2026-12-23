@@ -248,7 +248,9 @@ async function chatView(chatId, live) {
     try {
       const url = await wa.mediaUrl(m);
       const a = h('a', { href: url, target: '_blank', rel: 'noopener', download: (m.media && m.media.name) || 'file' });
-      if (m.type === 'image' || (m.media && /^(image|application\/pdf)/.test(m.media.mime))) a.removeAttribute('download'); // view, don't save
+      // Only plain pictures and PDFs open here. Anything else is saved instead: a sent web page or SVG could run
+      // code inside ZugDesk and read its records.
+      if (m.media && /^(image\/(jpeg|png|webp|gif)|application\/pdf)$/i.test(m.media.mime)) a.removeAttribute('download');
       document.body.append(a); a.click(); a.remove();
     } catch (e) { toast(e && e.code && wa.MESSAGES[e.code] ? wa.MESSAGES[e.code] : 'The file could not be opened. Check the internet and try again.', 5000); }
   }

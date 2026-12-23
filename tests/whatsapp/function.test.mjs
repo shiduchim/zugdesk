@@ -1,6 +1,7 @@
 // The function (app/whatsapp/index.js) against a pretend Meta. Run: node --test "tests/whatsapp/*.test.mjs"
 import test, { before, after } from 'node:test';
 import assert from 'node:assert/strict';
+import { createRequire } from 'node:module';
 import { startMeta, startFunction, KEY, VERIFY, REFUSED } from './harness.mjs';
 
 let meta, fn;
@@ -124,6 +125,27 @@ test('template, a file to send, a reply, read ticks', async () => {
   assert.equal(await back.text(), '%PDF my own profile');
   assert.equal((await api('/api/read', { method: 'POST', json: { id: hello.id } })).body.done, true);
   assert.equal(meta.got.reads.at(-1), hello.wamid);
+});
+
+test('Meta busy while a file is handed over: "try again", not "refused"', async () => {
+  meta.setDown(true);
+  const r = await api('/api/upload?name=a.pdf&mime=application/pdf', { method: 'POST', raw: Buffer.from('%PDF') });
+  meta.setDown(false);
+  assert.deepEqual([r.status, r.body.error], [502, 'meta']);
+});
+
+test('the connection breaks after Meta was asked: marked "may have been sent", never sent again by itself', async () => {
+  const { makeHandler } = createRequire(import.meta.url)('../../app/whatsapp/index.js');
+  const run = async (code) => {
+    let row = null, asked = 0, out = null;
+    const db = { get: async () => row, update: async (id, fn) => { const n = fn(row); if (n) row = n; return n; }, unstash: async () => [] };
+    const handler = makeHandler({ db, files: {}, env: { APP_KEY: KEY, WA_TOKEN: 't', WA_PHONE_ID: '1' }, fetch: async () => { asked++; throw Object.assign(new TypeError('fetch failed'), { cause: { code } }); } });
+    const res = { set() { return res; }, status(c) { res.code = c; return res; }, json(o) { out = o; return res; } };
+    for (let i = 0; i < 2; i++) await handler({ method: 'POST', path: '/api/send', headers: { 'x-zugdesk-key': KEY }, body: { id: 'wam_break123', to: A, type: 'text', text: 'Hi' } }, res);
+    return [asked, row.status, res.code];
+  };
+  assert.deepEqual(await run('ECONNRESET'), [1, 'failed', 200]);
+  assert.deepEqual(await run('ENOTFOUND'), [2, 'retry', 502]); // never left: the second try asks again
 });
 
 test('bad requests are refused without reaching Meta', async () => {

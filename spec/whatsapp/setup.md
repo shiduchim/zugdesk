@@ -15,6 +15,12 @@ told if that ever changes.
 
 ---
 
+**One key for all your devices.** Each device makes its own ZugDesk key, but the function accepts only one. Copy the key
+from **one** device (the phone is best). On any other device, for example the computer: Settings → WhatsApp → Connection →
+"Already set up on another device?" → paste it → **Use this key**.
+
+---
+
 ## Part 1: a Google Cloud project with an alert
 
 1. Open **console.cloud.google.com** and sign in with the Google account you use for ZugDesk.

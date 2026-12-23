@@ -23,6 +23,9 @@ const WEBHOOK_MEDIA_MS = 8000;   // files fetched inside one webhook, all togeth
 const SEND_TIMEOUT_MS = 20000;   // Meta did not answer a send in time: it may or may not have gone out
 const SENDING_FRESH_MS = 45000;  // a send still running: a second try of the same message waits
 
+// Meta was never reached (no address, no connection): safe to send again. Any other cut-off may have gone out.
+const NEVER_LEFT = ['ENOTFOUND', 'EAI_AGAIN', 'ECONNREFUSED', 'ENETUNREACH', 'EHOSTUNREACH', 'UND_ERR_CONNECT_TIMEOUT'];
+
 const sha = (algo, s) => crypto.createHash(algo).update(s).digest('hex');
 function sameText(a, b) { // compare without leaking where they differ
   const x = crypto.createHash('sha256').update(String(a)).digest(), y = crypto.createHash('sha256').update(String(b)).digest();
@@ -260,7 +263,7 @@ function makeHandler(deps) {
     try { r = await graph(`${env.WA_PHONE_ID}/messages`, { method: 'POST', json: buildPayload(b, media), signal: AbortSignal.timeout(SEND_TIMEOUT_MS) }); }
     catch (e) {
       r = null;
-      if (e && (e.name === 'TimeoutError' || e.name === 'AbortError')) { // asked, but no answer: it may have gone out. Never send it again by itself.
+      if (!NEVER_LEFT.includes((e && ((e.cause && e.cause.code) || e.code)) || '')) { // asked, but no answer: it may have gone out. Never send it again by itself.
         const item = await db.update(id, (cur) => cur && !cur.wamid ? { ...cur, status: 'failed', statusAt: now().toISOString(), error: { code: 0, title: 'WhatsApp did not answer in time', detail: 'It may have been sent. Check with the person before sending it again.' } } : null);
         return res.status(200).json({ ok: true, version: VERSION, item: item || await db.get(id) });
       }
@@ -299,7 +302,7 @@ function makeHandler(deps) {
     form.append('file', new Blob([body], { type: mime }), name);
     let r;
     try { r = await graph(`${env.WA_PHONE_ID}/media`, { method: 'POST', form }); } catch { r = null; }
-    if (!r) return bad(res, 'meta', 502);
+    if (!r || r.status >= 500 || r.status === 429) return bad(res, 'meta', 502); // busy: the phone keeps the file and tries again
     if (!r.ok || !r.data || !r.data.id) return bad(res, 'refused', 422, { meta: metaError(r) });
     return res.status(200).json({ ok: true, version: VERSION, media: { key, metaId: String(r.data.id), mime, name, size: body.length } });
   }
