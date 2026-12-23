@@ -2,7 +2,6 @@
 import test, { before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
-import { execFile } from 'node:child_process';
 import { startMeta, startFunction, KEY, VERIFY, REFUSED } from './harness.mjs';
 
 let meta, fn;
@@ -162,25 +161,6 @@ test('delete: words and file go, a marker stays, Meta sending it again does not 
   assert.doesNotMatch(JSON.stringify(after), /private|secret/i);
   assert.equal((await api('/api/media?id=' + m.id)).status, 404);
   assert.deepEqual([(await api('/api/delete', { method: 'POST', json: { ids: [m.id] } })).body.done, (await api('/api/delete', { method: 'POST', json: { ids: [] } })).status, (await api('/api/delete', { method: 'POST', json: { ids: [m.id] }, key: 'wrong' })).status], [0, 400, 401]);
-});
-
-test('the chat tool: lists, shows, answers and deletes; sending and deleting need --yes; closed after 24 hours', async () => {
-  const run = (...args) => new Promise((ok) => execFile(process.execPath, [new URL('../../tools/wa.mjs', import.meta.url).pathname, ...args], { env: { ...process.env, WA_ADDRESS: fn.base, WA_KEY: KEY, NODE_USE_ENV_PROXY: '' } }, (e, out, err) => ok({ code: e ? e.code : 0, out, err })));
-  const C = '972506660006', D = '972507770007';
-  await meta.incoming(C, 'Tool Tester', { type: 'text', text: { body: 'Is this still relevant?' } });
-  await meta.incoming(D, 'Long Ago', { type: 'text', text: { body: 'Old words' } }, '2026-01-05T10:00:00Z');
-  assert.match((await run('list')).out, /Tool Tester.*00972506660006.*waiting for an answer/);
-  assert.match((await run('show', '00' + C)).out, /Is this still relevant\?/);
-  const n = meta.got.messages.length;
-  assert.match((await run('send', C, 'Yes, thank you')).out, /NOT SENT/);
-  assert.equal(meta.got.messages.length, n);
-  assert.match((await run('send', C, 'Yes, thank you', '--yes')).out, /Sent/);
-  assert.deepEqual([meta.got.messages.length, meta.got.messages.at(-1).text.body], [n + 1, 'Yes, thank you']);
-  assert.equal((await run('send', D, 'Too late', '--yes')).code, 1);
-  assert.match((await run('delete', '--chat', D, '--before', '2026-02-01')).out, /1 message.*NOT DELETED/s);
-  assert.match((await run('delete', '--chat', D, '--before', '2026-02-01', '--yes')).out, /Deleted 1/);
-  assert.doesNotMatch((await run('list')).out, /Long Ago/);
-  assert.equal((await run('delete', '--yes')).code, 1); // never "everything" by accident
 });
 
 test('bad requests are refused without reaching Meta', async () => {

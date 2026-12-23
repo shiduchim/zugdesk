@@ -114,15 +114,8 @@ _Last updated: 2026-12-23 (v0.11.8)_
 - WhatsApp F1–F4 and O1–O2 (Messages page, Settings → WhatsApp). Still off until the owner switches it on.
 - v0.11.4–0.11.6: Claude's updates add themselves after a Sync; dates with someone new start the shidduch; what comes from Claude is in History, not on Home; ended shidduchim show "Reason: …". Details: `spec/shadchan/build-notes.md`, "What S8b added".
 
-### In progress
-- Confirmed by the owner on the phone (21 Dec): the ended shidduch shows its reason after a Sync.
-- The owner has not yet answered: the reason for the other ended shidduch that has none; exact days / times and the shadchan for the new one; whether own notes should leave Home too.
-
-- WhatsApp rechecked 23 Dec (v0.11.7, on the branch): fixes and Meta's rules are in `spec/whatsapp/plan.md` ("Not getting blocked", "Status"). Owner decided 23 Dec: WhatsApp only, read / answer / delete from the chat here (`tools/wa.mjs`, built; plan.md has its section). Next: walk the owner through setup.md and meta-setup.md, then `request_credential` for the function's address. Not known yet: is the owner's number a spare. The CRM chat has a proposal for a "Start sending" screen; no automatic first messages to people who did not agree.
-
 ### Next
 - Owner: paste the new Claude instructions (format 5, Settings → Claude instructions) into the ZugDesk project.
-- Owner, on a computer: `spec/whatsapp/setup.md` (Google, parts 1–6) and `spec/whatsapp/meta-setup.md` (Meta test number). Then Settings → WhatsApp → Test the connection, switch on, send "Hello" to the test number.
-- Not tested, needs the real accounts: real Google (Firestore, Cloud Storage), real Meta, and the WhatsApp pages on the real phone.
-- Then Opus: O3 (Home count, Messages button on a contact, notifications), O4–O7 from the plan.
+- WhatsApp: v0.11.7–0.11.8 on the branch, no PR yet. Setup with Google and Meta, and all conversations, moved to the private CRM repository (23 Dec). Here only the optional Messages page. O3–O7 wait until the owner asks; read "Not getting blocked" in `spec/whatsapp/plan.md` first.
+- Not tested, needs the real accounts: Google, Meta, and the WhatsApp pages on the real phone.
 - Held until the owner asks: `[Change]`, S9c.

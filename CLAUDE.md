@@ -4,6 +4,9 @@ ZugDesk is a working prototype of **ZivugMatch Single Mode**: a phone-first app 
 to organize shadchanim (contacts), suggested people, offers, dates and notes.
 The owner is not a programmer and tests on a phone. They send short change requests.
 
+**This repository is public and is only for making and updating the app.** The owner's conversations, contacts and all WhatsApp, email and SMS
+work belong to the private CRM repository. Never write anything about the owner's private life or real people here, also not in notes or commits.
+
 ## Where things are
 
 | Path | What it is | Rules |
