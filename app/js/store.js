@@ -12,7 +12,7 @@ import { makeDemoContacts, makeDemoActivity, makeDemoPeople, makeDemoShidduchim,
 const DB = isShadchan ? SHADCHAN_DB : SINGLE_DB;
 const { idb } = DB;
 export const SCHEMA_VERSION = DB.version;
-export const APP_VERSION = '0.11.7'; // raise the last number with each batch of changes, so Settings shows whether the phone has the update
+export const APP_VERSION = '0.11.8'; // raise the last number with each batch of changes, so Settings shows whether the phone has the update
 export const STAGE = isShadchan ? 'S6' : 8; // last finished stage of this mode (shown in Settings → About)
 
 const listeners = new Set();
@@ -90,6 +90,14 @@ export const rawGet = (col, id) => idb.get(col.store, id);
 export async function erasedIds(col) {
   const pre = col.store + ':';
   return new Set(Object.keys((await getMeta('erased')) || {}).filter(k => k.startsWith(pre)).map(k => k.slice(pre.length)));
+}
+
+// Erased at its source (a WhatsApp message deleted from the owner's storage): goes at once, and is remembered as erased.
+export async function eraseForGood(col, ids) {
+  if (!ids.length) return;
+  await idb.deleteMany(col.store, ids);
+  await noteErased(col.store, ids);
+  emit({ store: col.store, type: 'remove', count: ids.length });
 }
 
 // Undo of something made a moment ago: really erase it, in both modes (it never waits in Recently deleted).

@@ -165,6 +165,12 @@ try {
   assert.equal(late1.media.stored, true);
   step('a file that did not come at once is fetched by itself');
 
+  // 10d. Deleted at the function (from the chat with Claude): the phone erases its copy, also when reading from the start.
+  const goneId = late1.id;
+  await fetch(fn.base + '/api/delete', { method: 'POST', headers: { 'X-ZugDesk-Key': KEY, 'Content-Type': 'application/json' }, body: JSON.stringify({ ids: [goneId] }) });
+  assert.equal(await run(async (id) => { await T.wa.pull(); T.wa.setConfig({ cursor: 0 }); await T.wa.pull(); return (await T.store.rawGet(T.store.waMessages, id)) || null; }, goneId), null);
+  step('a message deleted at the function goes from the phone too');
+
   // 11. Backup, Replace-import and Reset know the new stores.
   const counts = await run(async () => {
     const n = (await T.store.waMessages.list()).length;

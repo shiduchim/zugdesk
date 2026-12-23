@@ -11,6 +11,7 @@
 //            POST /api/upload         a file to send (raw body; ?name=&mime=)
 //            POST /api/read           blue ticks for the sender
 //            GET  /api/media?id=      a received or sent file
+//            POST /api/delete         erase messages and their files from the owner's storage (not from the other person's phone)
 //            GET/POST /api/drive      profile files waiting to be copied to Drive (the owner's Apps Script, stage O4)
 'use strict';
 const crypto = require('crypto');
@@ -79,7 +80,7 @@ function makeHandler(deps) {
   async function storeMedia(msg, ms) {
     const media = await fetchMedia(msg, ms);
     if (!media) return msg;
-    return (await db.update(msg.id, (cur) => cur ? { ...cur, media: { ...cur.media, ...media } } : null)) || msg;
+    return (await db.update(msg.id, (cur) => cur && !cur.deleted ? { ...cur, media: { ...cur.media, ...media } } : null)) || msg;
   }
 
   // ---------- from Meta ----------
@@ -129,7 +130,7 @@ function makeHandler(deps) {
   }
 
   function applyStatus(cur, s) {
-    if (!cur || cur.dir !== 'out') return null;
+    if (!cur || cur.deleted || cur.dir !== 'out') return null;
     const st = String(s.status || '');
     const at = iso(s.timestamp);
     if (st === 'failed') {
@@ -249,7 +250,7 @@ function makeHandler(deps) {
     // Write it down first, so the same message asked twice (bad internet) is sent to Meta once.
     let state = 'go';
     await db.update(id, (cur) => {
-      if (cur && (cur.wamid || cur.status === 'failed')) { state = 'done'; return null; }
+      if (cur && (cur.wamid || cur.deleted || cur.status === 'failed')) { state = 'done'; return null; }
       if (cur && cur.status === 'sending' && t - new Date(cur.tryAt || 0) < SENDING_FRESH_MS) { state = 'busy'; return null; }
       return {
         id, chat: to.startsWith('u:') ? to : digits(to), dir: 'out', at: (cur && cur.at) || sentAt, type: b.type, text: String(b.text || ''),
@@ -332,6 +333,22 @@ function makeHandler(deps) {
     await new Promise((resolve, reject) => { f.stream.on('error', reject); res.on('finish', resolve); res.on('close', resolve); f.stream.pipe(res); });
   }
 
+  // Erase for good: the words, the name and the file go. An empty marker stays, so every device learns to erase its
+  // copy too, and Meta sending the same message again does not bring it back.
+  async function erase(req, res) {
+    const ids = Array.isArray(req.body && req.body.ids) ? [...new Set(req.body.ids.map(String))] : [];
+    if (!ids.length || ids.length > 100) return bad(res, 'bad', 400, { detail: 'ids' });
+    let done = 0;
+    for (const id of ids) {
+      const msg = await db.get(id);
+      if (!msg || msg.deleted) continue;
+      if (msg.media && msg.media.key) await files.remove(msg.media.key); // the file first: if this fails, the message stays and can be tried again
+      const gone = await db.update(id, (cur) => cur && !cur.deleted ? { id, chat: cur.chat, dir: cur.dir, at: cur.at, type: 'other', deleted: true, ...(cur.wamid ? { wamid: cur.wamid } : {}) } : null);
+      if (gone) done++;
+    }
+    return res.status(200).json({ ok: true, version: VERSION, done });
+  }
+
   async function drive(req, res) {
     if (req.method === 'POST') {
       const done = Array.isArray(req.body && req.body.done) ? req.body.done.slice(0, 100) : [];
@@ -342,7 +359,7 @@ function makeHandler(deps) {
     return res.status(200).json({ ok: true, version: VERSION, items });
   }
 
-  const API = { 'GET /api/ping': ping, 'GET /api/since': since, 'POST /api/send': send, 'POST /api/upload': upload, 'POST /api/read': read, 'GET /api/media': media, 'GET /api/drive': drive, 'POST /api/drive': drive };
+  const API = { 'GET /api/ping': ping, 'GET /api/since': since, 'POST /api/send': send, 'POST /api/upload': upload, 'POST /api/read': read, 'GET /api/media': media, 'POST /api/delete': erase, 'GET /api/drive': drive, 'POST /api/drive': drive };
 
   return async function handler(req, res) {
     try {
@@ -423,6 +440,7 @@ function realDeps() {
       await pipeline(Readable.fromWeb(body), count, f.createWriteStream({ contentType: mime, resumable: false }));
       return size;
     },
+    async remove(key) { await file(key).delete({ ignoreNotFound: true }); },
     async open(key) {
       const f = file(key);
       const [exists] = await f.exists();

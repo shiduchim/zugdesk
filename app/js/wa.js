@@ -164,8 +164,9 @@ async function apply(items) {
   const list = (items || []).filter(it => it && it.id && it.chat && it.at);
   if (!list.length) return 0;
   const erased = await store.erasedIds(store.waMessages);
-  const out = [];
+  const out = [], gone = [];
   for (const it of list) {
+    if (it.deleted) { if (await store.rawGet(store.waMessages, it.id)) gone.push(it.id); continue; } // erased at the function: erased here too
     if (erased.has(it.id)) continue; // the owner erased it for good: it does not come back
     const prev = await store.rawGet(store.waMessages, it.id);
     if (prev && (prev.seq || 0) > (it.seq || 0)) continue;
@@ -173,7 +174,8 @@ async function apply(items) {
     if (!prev || JSON.stringify(prev) !== JSON.stringify(rec)) out.push(rec);
   }
   if (out.length) await store.waMessages.saveMany(out);
-  return out.length;
+  if (gone.length) await store.eraseForGood(store.waMessages, gone);
+  return out.length + gone.length;
 }
 
 let pulling = null;

@@ -31,6 +31,7 @@ function fakeDeps(env) {
       blobs.set(key, { buf, mime });
       return buf.length;
     },
+    async remove(key) { blobs.delete(key); },
     async open(key) { const f = blobs.get(key); return f ? { stream: Readable.from([f.buf]), size: f.buf.length, mime: f.mime } : null; },
   };
   return { db, files, env };
