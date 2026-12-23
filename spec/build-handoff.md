@@ -110,7 +110,7 @@ _Live notes for /handoff. Everything above this section is the fixed spec: do no
 
 _Last updated: 2026-12-21 (v0.11.6)_
 
-### Done (on the session branch, all in the open PR shiduchim/zugdesk#34, not merged; the phone link already has it)
+### Done (PR shiduchim/zugdesk#34, merged 2026-12-23)
 - WhatsApp F1–F4 and O1–O2 (Messages page, Settings → WhatsApp). Still off until the owner switches it on.
 - v0.11.4–0.11.6: Claude's updates add themselves after a Sync; dates with someone new start the shidduch; what comes from Claude is in History, not on Home; ended shidduchim show "Reason: …". Details: `spec/shadchan/build-notes.md`, "What S8b added".
 
@@ -120,7 +120,6 @@ _Last updated: 2026-12-21 (v0.11.6)_
 
 ### Next
 - Owner: paste the new Claude instructions (format 5, Settings → Claude instructions) into the ZugDesk project.
-- Owner says when to merge PR 34.
 - Owner, on a computer: `spec/whatsapp/setup.md` (Google, parts 1–6) and `spec/whatsapp/meta-setup.md` (Meta test number). Then Settings → WhatsApp → Test the connection, switch on, send "Hello" to the test number.
 - Not tested, needs the real accounts: real Google (Firestore, Cloud Storage), real Meta, and the WhatsApp pages on the real phone.
 - Then Opus: O3 (Home count, Messages button on a contact, notifications), O4–O7 from the plan.
