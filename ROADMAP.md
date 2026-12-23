@@ -38,7 +38,7 @@ Home block looks: `spec/shadchan/home-options.html` (Home is made from blocks, d
 | S6 | Check everything at phone and computer sizes; locked backup file; decide the address; test round with 3–5 shadchanim | Opus | 🟡 app part done (13 Nov 2026); owner: address + test round (`spec/shadchan/test-round.md`) |
 | S7 | Phone and computer in step — by moving the backup file (owner: nothing online for now) | **Fable** | done |
 | S8a | Online copy in Google Sheets, phone → sheet (Single Mode). Plan: `spec/shadchan/build-notes.md` section 12 | Opus | done (needs the owner's phone test with a real sheet) |
-| S8b | Claude's changes come in with Sync (no copy and paste), small form: Drive "ZugDesk inbox" → Home → Add all | Opus | done (29 Nov 2026, v0.11.0; "Add at once" and [Change] held; needs the owner's real round) |
+| S8b | Claude's changes come in with Sync (no copy and paste), small form: Drive "ZugDesk inbox" → Home → Add all | Opus | done (29 Nov 2026, v0.11.0; "Add at once" built 21 Dec 2026, v0.11.4, on by default; [Change] held; needs the owner's real round) |
 | S9a | Phone and computer in step automatically (locked file through the same script, Merge) | Opus | done (29 Nov 2026; needs the owner's real round: script v2 on the PC, then join the phone) |
 | S9b | Erase-forever fix, daily copies, Shadchan status | Opus | done (29 Nov 2026, v0.11.0; "go back to yesterday" button left out) |
 | S9c | Files and voice notes in the sync (optional) | Opus | not started |
@@ -50,7 +50,9 @@ Plan: `spec/whatsapp/plan.md` (owner decided 30 Nov 2026).
 | Stage | What | Model | Status |
 |---|---|---|---|
 | F1–F4 | Server function, data + client module, routing of profiles/shadchanim, fake-Meta round-trip test | **Fable** | **done** (30 Nov 2026; nothing visible yet, off until O2) |
-| O1–O5 | Messages + chat screens, Settings → WhatsApp, notifications, Share target, templates, chat import | Opus | not started |
+| O1 | Messages list + chat screen (6th tab next to Home, owner choice) | Opus | **done** (30 Nov 2026) |
+| O2 | Settings → WhatsApp + Meta guide (`spec/whatsapp/meta-setup.md`) | Opus | **done** (30 Nov 2026) |
+| O3–O5 | Notifications + Home count, Share target, templates, chat import | Opus | not started |
 | W4 | Move the main number to the API (guide) | Opus | not started |
 | W5 | Auto contact 2–3 a day | Opus | not started |
 

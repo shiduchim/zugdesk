@@ -144,7 +144,7 @@ export async function onlineSection(fold, toggle) {
       const n = IB.pending().length;
       inboxLine.textContent = IB.scriptOld()
         ? 'Claude’s updates: the script in your sheet is old. Update it (Connection → steps) to get them.'
-        : `Claude’s updates: Sync brings them from the Drive folder “ZugDesk inbox” to Home. Nothing is added until you tap Add all.${n ? ` Waiting now: ${n}.` : ''}`;
+        : `Claude’s updates: Sync brings them from the Drive folder “ZugDesk inbox”. ${IB.askFirst() ? 'Home then asks you to check them.' : 'They are added by themselves; anything not certain waits on Home.'}${n ? ` Waiting now: ${n}.` : ''}`;
       inboxLine.classList.toggle('online-error', IB.scriptOld());
     }
   }
@@ -152,6 +152,8 @@ export async function onlineSection(fold, toggle) {
   stops.push(ds.onStatus(paint), sync.onStatus(paint), IB ? IB.onChange(paint) : null);
   paint();
 
+  const askSw = IB ? h('label', { class: 'toggle', 'data-id': 'settings.online-inbox-ask' }, h('span', { class: 'toggle-text' }, 'Ask me before adding Claude’s updates'),
+    h('input', { type: 'checkbox', role: 'switch', checked: IB.askFirst() || null, onChange: (e) => IB.setAskFirst(e.target.checked) })) : null;
   const connected = ds.connected();
   const node = fold('Online (my Google)', 'settings.online',
     h('p', { class: 'note' }, 'Uses your own Google account. Phone and computer stay the same by themselves. Your Drive keeps a daily copy for 14 days.'
@@ -164,6 +166,7 @@ export async function onlineSection(fold, toggle) {
       parts.joinBtn),
     statusLine, errorLine, question, parts.pwBtn, parts.clashBox,
     IB ? inboxLine : null,
+    IB ? askSw : null,
     h('p', { class: 'note', 'data-id': 'settings.online-privacy' }, 'Privacy: the device file is locked with your sync password. The sheet and “ZugDesk for Claude” are not locked and hold other people’s details: never share them or turn on “Anyone with the link”.'),
     h('div', { class: 'btn-row' }, parts.addBtn),
     h('details', { class: 'claude-text', 'data-id': 'settings.online-steps', open: !connected || null },

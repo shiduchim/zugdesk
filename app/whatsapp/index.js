@@ -19,7 +19,8 @@ const VERSION = 1; // the app checks this (js/wa.js FUNCTION_VERSION)
 const MEDIA_TYPES = ['image', 'video', 'audio', 'document', 'sticker'];
 const SEND_MEDIA = ['image', 'video', 'audio', 'document'];
 const RANK = { sending: 0, retry: 0, sent: 1, delivered: 2, read: 3 };
-const WEBHOOK_MEDIA_MS = 8000;   // a file that takes longer is fetched when the app first asks for it
+const WEBHOOK_MEDIA_MS = 8000;   // files fetched inside one webhook, all together; the rest is fetched when the app first asks
+const SEND_TIMEOUT_MS = 20000;   // Meta did not answer a send in time: it may or may not have gone out
 const SENDING_FRESH_MS = 45000;  // a send still running: a second try of the same message waits
 
 const sha = (algo, s) => crypto.createHash(algo).update(s).digest('hex');
@@ -116,11 +117,12 @@ function makeHandler(deps) {
     return out;
   }
 
-  async function onMessage(m, names) {
+  async function onMessage(m, names, until) {
     const msg = readMessage(m, names);
     if (!msg) return;
     const saved = await db.update(msg.id, (cur) => cur ? null : msg); // Meta sends again when unsure: keep the first
-    if (saved && saved.media && saved.media.metaId) await storeMedia(saved, WEBHOOK_MEDIA_MS);
+    const left = until - Date.now(); // Meta must get its answer quickly, so all files together share one short time
+    if (saved && saved.media && saved.media.metaId && left > 1000) await storeMedia(saved, left);
   }
 
   function applyStatus(cur, s) {
@@ -140,7 +142,12 @@ function makeHandler(deps) {
   async function onStatus(s) {
     if (!s || !s.id) return;
     const cur = await db.byWamid(s.id);
-    if (!cur) { await db.stash(s.id, s); return; } // the tick came before our own "sent" was written: kept for a moment
+    if (!cur) { // the tick came before our own "sent" was written: kept for a moment
+      await db.stash(s.id, s);
+      const now2 = await db.byWamid(s.id); // "sent" may have been written just now, after send() looked: apply it here
+      if (now2) for (const x of await db.unstash(s.id)) await db.update(now2.id, (c) => applyStatus(c, x));
+      return;
+    }
     await db.update(cur.id, (c) => applyStatus(c, s));
   }
 
@@ -157,6 +164,7 @@ function makeHandler(deps) {
     let body = req.body;
     if (!body || typeof body !== 'object' || Buffer.isBuffer(body)) { try { body = JSON.parse(raw.toString('utf8')); } catch { body = {}; } }
     if (body.object !== 'whatsapp_business_account') return res.status(200).send('ok');
+    const until = Date.now() + WEBHOOK_MEDIA_MS;
     for (const entry of body.entry || []) for (const change of entry.changes || []) {
       const v = change.value || {};
       if (change.field !== 'messages') continue;
@@ -167,7 +175,7 @@ function makeHandler(deps) {
         if (c.wa_id) names.set(digits(c.wa_id), n);
         if (c.user_id) names.set('u:' + c.user_id, n);
       }
-      for (const m of v.messages || []) await onMessage(m, names);
+      for (const m of v.messages || []) await onMessage(m, names, until);
       for (const s of v.statuses || []) await onStatus(s);
     }
     return res.status(200).send('ok'); // an error above answers 500, and Meta sends the same thing again later
@@ -249,16 +257,29 @@ function makeHandler(deps) {
     if (state === 'done') return res.status(200).json({ ok: true, version: VERSION, item: await db.get(id) });
     if (state === 'busy') return bad(res, 'busy', 409);
     let r;
-    try { r = await graph(`${env.WA_PHONE_ID}/messages`, { method: 'POST', json: buildPayload(b, media) }); }
-    catch (e) { r = null; }
+    try { r = await graph(`${env.WA_PHONE_ID}/messages`, { method: 'POST', json: buildPayload(b, media), signal: AbortSignal.timeout(SEND_TIMEOUT_MS) }); }
+    catch (e) {
+      r = null;
+      if (e && (e.name === 'TimeoutError' || e.name === 'AbortError')) { // asked, but no answer: it may have gone out. Never send it again by itself.
+        const item = await db.update(id, (cur) => cur && !cur.wamid ? { ...cur, status: 'failed', statusAt: now().toISOString(), error: { code: 0, title: 'WhatsApp did not answer in time', detail: 'It may have been sent. Check with the person before sending it again.' } } : null);
+        return res.status(200).json({ ok: true, version: VERSION, item: item || await db.get(id) });
+      }
+    }
     if (!r || r.status >= 500 || r.status === 429) { // Meta not reachable or busy: nothing was sent, the app tries again later
       await db.update(id, (cur) => cur && !cur.wamid ? { ...cur, status: 'retry' } : null);
       return bad(res, 'meta', 502, r ? { meta: metaError(r) } : {});
     }
     const wamid = r.ok && r.data && r.data.messages && r.data.messages[0] && r.data.messages[0].id;
-    let item = await db.update(id, (cur) => !cur ? null : wamid
-      ? { ...cur, wamid, status: 'sent', statusAt: now().toISOString() }
-      : { ...cur, status: 'failed', statusAt: now().toISOString(), error: metaError(r) });
+    // Meta took it: this must be written down, or the app would send it again. Try a few times.
+    let item = null;
+    for (let i = 0; ; i++) {
+      try {
+        item = await db.update(id, (cur) => !cur ? null : wamid
+          ? { ...cur, wamid, status: 'sent', statusAt: now().toISOString() }
+          : { ...cur, status: 'failed', statusAt: now().toISOString(), error: metaError(r) });
+        break;
+      } catch (e) { if (i >= 3) throw e; await new Promise((ok) => setTimeout(ok, 500 * (i + 1))); }
+    }
     if (wamid) for (const s of await db.unstash(wamid)) item = (await db.update(id, (c) => applyStatus(c, s))) || item;
     return res.status(200).json({ ok: true, version: VERSION, item });
   }
@@ -302,7 +323,7 @@ function makeHandler(deps) {
     }
     if (!f) return bad(res, 'gone', 404);
     res.set('Content-Type', msg.media.mime || f.mime || 'application/octet-stream');
-    if (f.size) res.set('Content-Length', String(f.size));
+    // No Content-Length: the file goes in parts, so files over 32 MB pass Cloud Run's limit.
     res.set('Cache-Control', 'private, max-age=86400');
     res.status(200);
     await new Promise((resolve, reject) => { f.stream.on('error', reject); res.on('finish', resolve); res.on('close', resolve); f.stream.pipe(res); });
@@ -380,12 +401,14 @@ function realDeps() {
     async since(cursor, limit) { return rows(await msgs.where('seq', '>', cursor).orderBy('seq').limit(limit).get()); },
     async driveWaiting(limit) { return rows(await msgs.where('drive', '==', 'wait').limit(limit).get()); },
     async stash(wamid, s) { await wait.doc(sha('sha1', wamid)).set({ at: new Date().toISOString(), list: FieldValue.arrayUnion(JSON.stringify(s)) }, { merge: true }); },
-    async unstash(wamid) {
+    async unstash(wamid) { // read and delete together, so a tick stashed at the same moment is not lost
       const ref = wait.doc(sha('sha1', wamid));
-      const d = await ref.get();
-      if (!d.exists) return [];
-      await ref.delete();
-      return (d.data().list || []).map((x) => JSON.parse(x));
+      return fs.runTransaction(async (tx) => {
+        const d = await tx.get(ref);
+        if (!d.exists) return [];
+        tx.delete(ref);
+        return (d.data().list || []).map((x) => JSON.parse(x));
+      });
     },
   };
   const files = {

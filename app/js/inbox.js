@@ -1,6 +1,7 @@
 // Claude's updates (S8b, small form): Claude puts a text file with a ZUGDESK block into the Drive folder
 // "ZugDesk inbox". On Sync the app asks the script (version 3) for new files and keeps them on this device.
-// Home shows "Claude sent 2 updates"; a tap opens the usual preview, and nothing changes before "Add all".
+// They are then added by themselves (pages/claude-import.js autoAdd). With "Ask me first", or when something is not
+// certain, Home shows "Claude sent 2 updates" and a tap opens the preview; nothing changes before "Add all".
 // Single Mode only (the same as the sheet). The script lets only the first device that asks take a file,
 // so the same update never shows on two devices. A kept file is confirmed on the next call and moves to "Done".
 import * as store from './store.js';
@@ -13,7 +14,7 @@ export const AVAILABLE = !isShadchan;
 const KEY = 'zugdesk.inbox.single';
 const KEEP_SEEN = 500;
 
-const DEFAULTS = { items: [], taken: [], seen: [], scriptOld: false, lastAt: null };
+const DEFAULTS = { items: [], taken: [], seen: [], ask: false, scriptOld: false, lastAt: null };
 function get() {
   try { return { ...DEFAULTS, ...JSON.parse(localStorage.getItem(KEY) || '{}') }; } catch { return { ...DEFAULTS }; }
 }
@@ -30,6 +31,11 @@ export function onChange(fn) { listeners.add(fn); return () => listeners.delete(
 function tell() { for (const fn of listeners) { try { fn(); } catch (e) { console.error(e); } } }
 
 export const pending = () => get().items.filter(x => !x.unreadable);
+// Settings → Claude's updates: add by itself (default, owner request) or ask first.
+export const askFirst = () => !!get().ask;
+export function setAskFirst(ask) { set({ ask: !!ask }); }
+// Remember something about one waiting update: `started` (an add began) or `why` (it waits for the owner).
+export function mark(id, patch) { set({ items: get().items.map(x => (x.id === id ? { ...x, ...patch } : x)) }); }
 export const scriptOld = () => !!get().scriptOld;
 
 // After Add all or Throw away: these updates are finished on this device.

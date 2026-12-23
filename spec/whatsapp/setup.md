@@ -7,8 +7,8 @@ You do this once, on a computer. About 30 minutes.
 real Google account (that needs you). Google sometimes renames buttons; if a name below is a little different, pick
 the closest one, or send me a screenshot.
 
-**Order:** do parts 1 to 5 any time. Part 6 needs values that come later: the ZugDesk key (from Settings → WhatsApp,
-built in stage O2) and three values from Meta (the Meta guide, also stage O2). Until then the function just waits.
+**Order:** do parts 1 to 5 any time. Part 6 needs the ZugDesk key (Settings → WhatsApp → Connection → Copy key)
+and three values from Meta: see the Meta guide, **`meta-setup.md`** (same folder). Until then the function just waits.
 
 Cost: for one person's messages this stays inside Google's free amounts. Part 1 sets an alert at 1 dollar so you are
 told if that ever changes.

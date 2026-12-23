@@ -338,7 +338,13 @@ Two stages. "Read CLAUDE.md. Build S8 from build-notes section 12." builds **S8a
   (a file without a block becomes a [Note]); title "From Claude", button "Add all (N)", "Throw these away" (`bulk.discard`). Nothing changes before Add all;
   the usual Undo works. Unreadable files are dropped with a toast.
 - `FORMAT_VERSION` 4: rule 13 tells Claude to make a NEW text file in "ZugDesk inbox" when asked "send it to ZugDesk", never to edit other files.
-- **Held (owner, 29 Nov 2026):** "Add at once" switch, and `[Change]` (changing a saved field): only after the inbox works on the real phone.
+- **Add at once: built 21 Dec 2026 (owner: "after synch I don't want to do any clicking")**, on by default. `autoAdd` in `pages/claude-import.js`, called by
+  `sync.checkInbox`; same `buildModel` / `saveAll` as the preview, one file at a time, toast with Undo. `unsure(m)` lists what makes an update wait on Home
+  (with its reason). Lines under Unclear do not hold it back; they are kept in History. Settings: `settings.online-inbox-ask`. Simpler than 3b: no 7-day Undo list.
+- **`FORMAT_VERSION` 5:** `[Date]` has `Status:` and `Text:`, and may lack the time or the day if it Happened (`when` = '' or only the day). In Single Mode a
+  [Date] with a new single or a saved idea starts the shidduch (`markStarts`); No is saved after the dates.
+- The whole-block note has `fromClaude: true`: History and the person's Notes tab only, never the notes on Home.
+- **Held (owner, 29 Nov 2026):** `[Change]` (changing a saved field): only after the inbox works on the real phone.
 - **Not checked by the owner first:** the 5-minute check (Claude makes a Drive file from the phone). The owner chose to build without it.
 
 ### What S8a added (built 28 Nov 2026)

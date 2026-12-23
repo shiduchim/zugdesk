@@ -143,6 +143,10 @@ export const firstSentence = (text) => (text.trim().split(/[.!?\n]/)[0] || '').t
 // ---------- History ----------
 // Each row points at its source record; one event can be listed once here and still show
 // in every linked contact / person history.
+// The record of what came in from Claude (the whole block, or an update that fits no shidduch).
+// Owner request: never among the notes on Home, only in History (and on the person's own Notes tab).
+export const fromClaude = (n) => !!n.fromClaude || /^From Claude · |^(Date|Update): .+ and .+/.test(n.title || ''); // titles older versions gave them
+
 export function buildHistory(D, extra) {
   const rows = [];
   const cName = (id) => { const c = D.contactsById.get(id); return c ? store.displayName(c) : null; };
@@ -153,7 +157,7 @@ export function buildHistory(D, extra) {
     if (e.noteId) {
       const n = notesById.get(e.noteId); if (!n) continue;
       const first = (D.entries.get(n.id) || [])[0]?.id === e.id;
-      rows.push({ key: 'ev:' + e.id, at: e.at, what: (first ? 'New note: ' : 'Dated update: ') + n.title, text: e.text, kind: first ? 'Note' : 'Note update', noteId: n.id, names: namesOf(e) });
+      rows.push({ key: 'ev:' + e.id, at: e.at, what: (!first ? 'Dated update: ' : fromClaude(n) ? '' : 'New note: ') + n.title, text: e.text, kind: first ? 'Note' : 'Note update', noteId: n.id, names: namesOf(e) });
     } else {
       const names = namesOf(e);
       const href = e.contactIds?.length ? `#/contacts/${encodeURIComponent(e.contactIds[0])}` : e.personIds?.length ? `#/people/${encodeURIComponent(e.personIds[0])}/notes` : null;

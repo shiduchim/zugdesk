@@ -19,7 +19,8 @@ const WINDOW_MARGIN_MS = 2 * 60000;    // stop a little early, so a slow send is
 
 // ---------- settings (own localStorage entry; never inside a backup file) ----------
 // cursor: how far this device has read (each device keeps its own). readTicks: tell the sender their message was read.
-const DEFAULTS = { on: false, address: '', key: '', cursor: 0, lastAt: null, error: '', readTicks: false };
+// tab: Messages shows in the bottom bar (a sixth place, next to My Profile) while WhatsApp is on (owner's choice, O1).
+const DEFAULTS = { on: false, address: '', key: '', cursor: 0, lastAt: null, error: '', readTicks: false, tab: true };
 export function getConfig() {
   try { return { ...DEFAULTS, ...JSON.parse(localStorage.getItem(store.WA_KEY) || '{}') }; }
   catch { return { ...DEFAULTS }; }
@@ -31,6 +32,8 @@ export function setConfig(patch) {
   return next;
 }
 const hex = (n) => [...crypto.getRandomValues(new Uint8Array(n))].map(b => b.toString(16).padStart(2, '0')).join('');
+// Messages in the bottom bar: only while WhatsApp is on and the switch says so.
+export function messagesInBar() { const c = getConfig(); return AVAILABLE && c.on && c.tab !== false; }
 export function ensureKey() { const c = getConfig(); return c.key || setConfig({ key: hex(32) }).key; }
 export function newKey() { return setConfig({ key: hex(32) }).key; }
 export const cleanAddress = (s) => String(s || '').trim().replace(/\/+$/, '');

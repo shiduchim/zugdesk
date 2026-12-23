@@ -12,7 +12,7 @@ import { createNote } from './notes-data.js';
 import * as sh from './shidduch-data.js';
 import * as sd from './sh-shidduch-data.js';
 
-export const FORMAT_VERSION = 4;
+export const FORMAT_VERSION = 5;
 
 // The text the owner pastes into the Claude Project's instructions (Settings → Claude instructions).
 // Change FORMAT_VERSION whenever this text changes, so old pastes say "your Claude text is old".
@@ -45,6 +45,8 @@ Text:
 Pair:
 When: YYYY-MM-DD HH:MM (then my original words in brackets)
 Where:
+Status: Happened or Arranged
+Text: (how it went, only if I said)
 Unclear: (anything you are not sure about)
 END
 
@@ -61,7 +63,8 @@ Rules:
 10. Connect what belongs together. If my note names one shadchan and one or more singles, that shadchan is the Shadchan of each of those singles, even when I only wrote "the shadchan" or "the shadchanit" without a name. When you link like this, add under Unclear: "assumed <shadchan> is <single>'s shadchan".
 11. A promise to do something later ("she will send me the profile tomorrow") is a [To do] with its date.
 12. In [Update], write Answer only when my note says someone answered.
-13. When I say "send it to ZugDesk" (and you can use my Google Drive): make a NEW plain text file in my Drive folder "ZugDesk inbox", named "ZugDesk update" and today's date, whose whole text is the block from ZUGDESK ${FORMAT_VERSION} to END. Never change or delete any other file, and never edit my ZugDesk sheet. Then tell me in one line that it is in the inbox. To check who is already in my app, read the file "ZugDesk for Claude" in the folder "ZugDesk".`;
+13. When I say "send it to ZugDesk" (and you can use my Google Drive): make a NEW plain text file in my Drive folder "ZugDesk inbox", named "ZugDesk update" and today's date, whose whole text is the block from ZUGDESK ${FORMAT_VERSION} to END. Never change or delete any other file, and never edit my ZugDesk sheet. Then tell me in one line that it is in the inbox. To check who is already in my app, read the file "ZugDesk for Claude" in the folder "ZugDesk".
+14. Someone I already met: write one [Date] for each meeting, in order, with Pair: Me and the name, and Status: Happened, also when the single is new. If I did not give the time, write only the day. If I did not give the day, write only my words in brackets. If it ended, add an [Update] with Who, Answer: No and, in Text, the reason (only if I said it). The app then puts it in Shidduchim by itself.`;
 
 // ---------- reading the block ----------
 const SECTIONS = {
@@ -87,6 +90,7 @@ const LABELS = {
   pair: /^(pair|couple|between|זוג|בין)$/i,
   who: /^(who|whose|side|מי|צד)$/i,
   answer: /^(answer|reply|said|תשובה)$/i,
+  status: /^(status|סטטוס)$/i,
   unclear: /^(unclear|doubts?|not sure|לא ברור|ספק)$/i,
 };
 // Where an unknown label lands, per section (kept as "Label: value", never dropped).
@@ -255,6 +259,31 @@ export function answerOf(v) {
 }
 const ANSWER_BTNS = () => (isShadchan ? [['asked', 'Asked'], ['thinking', 'Thinking'], ['yes', 'Yes'], ['no', 'No']] : [['yes', 'Yes'], ['thinking', 'Thinking'], ['no', 'No']]);
 
+// Single Mode: dates with someone who has no shidduch yet (a new single in this block, or a saved idea) start one.
+// Only a [Date] starts it; an [Update] about the same person then joins it. The name must be exactly the same.
+function markStarts(model) {
+  const loose = model.cards.filter(c => c.matches && !c.matches.length);
+  const nameOf = (c) => { const n = c.pair.filter(x => !isMe(x)); return n.length === 1 ? norm(n[0]) : ''; };
+  for (const c of loose.filter(c => c.type === 'date')) {
+    const n = nameOf(c);
+    if (!n || c.start) continue;
+    const card = model.cards.find(x => x.type === 'single' && norm(x.name) === n) || null;
+    const saved = model.people.filter(p => norm(p.name) === n);
+    const personId = !card && saved.length === 1 ? saved[0].id : null;
+    if (!card && !personId) continue;
+    const name = card ? card.name : saved[0].name, cand = { id: '', label: name, open: true, upcoming: 0, sides: [['me', 'Me', ''], ['them', name.split(/\s+/)[0], name]] };
+    for (const x of loose) if (nameOf(x) === n) { x.start = { key: n, card, personId, name, cand }; if (x.type === 'update') x.side = whoSide(x.who, cand); }
+  }
+}
+// Off when its single is switched off: then the date or update is kept as a note, like before.
+const starts = (c) => !!c.start && (!c.start.card || (c.start.card.include && c.start.card.action !== 'skip'));
+// A No with words, for a shidduch that this same side already ended without a reason: it only adds the reason.
+const fillsReason = (c, mm) => !isShadchan && c.type === 'update' && c.answer === 'no' && !!c.body && !!c.side
+  && mm.cur.t.phase === 'ended' && [undefined, null, '', noPlus(c.body)].includes(mm.cur.t.endedReason) && mm.cur.t.endedBy === c.side;
+const goodDay = (c) => /^\d{4}-\d{2}-\d{2}$/.test(c.due || '');
+// Enough to save a date: day and time, or (Single Mode) a meeting that already happened, even without the exact day.
+const whenOk = (c) => (goodDay(c) && !!c.time) || (!isShadchan && c.status === 'Happened');
+
 async function buildModel(parsed) {
   const [people, contacts] = await Promise.all([store.people.list(), store.contacts.list()]);
   const prefs = store.getPrefs();
@@ -291,7 +320,8 @@ async function buildModel(parsed) {
       if (f.text) lines.push(f.text);
       if (f.when) lines.push('When: ' + f.when);
       if (f.where) lines.push('Where: ' + f.where);
-      const rest = Object.entries(f).filter(([k]) => !['pair', 'text', 'when', 'where', 'who', 'answer'].includes(k)).map(([k, v]) => `${k[0].toUpperCase() + k.slice(1)}: ${v}`);
+      if (f.status && it.type === 'date') lines.push('Status: ' + f.status);
+      const rest = Object.entries(f).filter(([k]) => !['pair', 'text', 'when', 'where', 'who', 'answer', ...(it.type === 'date' ? ['status'] : [])].includes(k)).map(([k, v]) => `${k[0].toUpperCase() + k.slice(1)}: ${v}`);
       lines.push(...rest);
       const c = { ...base, pair: splitPair(f.pair), text: lines.join('\n'), action: 'new' };
       if (it.type === 'update' || it.type === 'date') {
@@ -299,6 +329,9 @@ async function buildModel(parsed) {
         model.pairs = model.pairs || await loadPairs();
         c.body = [f.text, ...rest].filter(Boolean).join('\n').trim();
         c.matches = findPairs(model.pairs, c.pair);
+        // A single in this same block with exactly this name comes before a shidduch that only looks like it.
+        const own = c.pair.filter(n => !isMe(n)).map(norm);
+        if (parsed.items.some(x => x.type === 'single' && own.includes(norm(x.f.name))) && !c.matches.some(x => x.full && x.sides.some(s => own.includes(norm(s[2]))))) c.matches = [];
         const top = c.matches.filter(x => x.full);
         c.target = top.length === 1 || (top.length > 1 && top[0].score > top[1].score) ? top[0].id : '';
         if (it.type === 'update') {
@@ -307,12 +340,14 @@ async function buildModel(parsed) {
           c.side = cand ? whoSide(c.who, cand) : '';
         } else {
           const w = whenOf(f.when);
-          Object.assign(c, { due: w.date, time: w.time, whenWords: w.words, whenRaw: w.date ? '' : (f.when || '').trim(), where: (f.where || '').trim() });
+          Object.assign(c, { due: w.date, time: w.time, whenWords: w.words, whenRaw: w.date ? '' : (f.when || '').trim(), where: (f.where || '').trim(),
+            status: /^happened/i.test(f.status || '') ? 'Happened' : /^arranged/i.test(f.status || '') ? 'Arranged' : '' });
         }
       }
       model.cards.push(c);
     }
   }
+  if (!isShadchan) markStarts(model);
   // Only one shadchan in the whole paste: she is most likely the shadchan of its singles. Pre-filled; owner can Change.
   const onlySh = model.cards.filter(c => c.type === 'shadchan');
   if (onlySh.length === 1 && onlySh[0].name) {
@@ -362,7 +397,7 @@ export async function openImport(text, { onSaved, onUndone, inbox = null } = {})
       h('b', {}, 'Claude was not sure about:'), h('ul', {}, m.unclear.map(u => h('li', { dir: 'auto' }, u)))));
     const vis = shown(m);
     vis.forEach((c, i) => body.append(cardEl(c, i, m, draw, relabel, vis.length)));
-    body.append(h('p', { class: 'note' }, 'The whole paste is also kept as one note, linked to everyone in it.'));
+    body.append(h('p', { class: 'note' }, 'The whole paste is also kept in History, linked to everyone in it.'));
     relabel();
     if (y != null && body.parentElement) body.parentElement.scrollTop = y;
   };
@@ -382,14 +417,14 @@ export async function openImport(text, { onSaved, onUndone, inbox = null } = {})
         body.querySelector(`[data-card="${m.cards.indexOf(noName)}"]`)?.scrollIntoView({ block: 'center', behavior: 'smooth' });
         return false;
       }
-      const at = (c) => c.matches?.find(x => x.id === c.target);
+      const at = (c) => c.matches?.find(x => x.id === c.target) || (starts(c) ? c.start.cand : null);
       const noSide = counted(m).find(c => c.type === 'update' && at(c)?.open && !at(c).upcoming && c.answer && !c.side);
       if (noSide) {
         toast('Choose whose answer it is, or tap No answer', 4000);
         body.querySelector(`[data-card="${m.cards.indexOf(noSide)}"]`)?.scrollIntoView({ block: 'center', behavior: 'smooth' });
         return false;
       }
-      const noWhen = counted(m).find(c => c.type === 'date' && at(c)?.open && !(/^\d{4}-\d{2}-\d{2}$/.test(c.due || '') && c.time));
+      const noWhen = counted(m).find(c => c.type === 'date' && at(c)?.open && !whenOk(c));
       if (noWhen) {
         toast('Choose the date and time, or tap Only a note', 4000);
         body.querySelector(`[data-card="${m.cards.indexOf(noWhen)}"]`)?.scrollIntoView({ block: 'center', behavior: 'smooth' });
@@ -460,12 +495,13 @@ function cardEl(c, i, m, draw, relabel, total) {
     wrap.append(h('p', { class: 'note' }, 'Saved as a to do on Home' + (c.pair.length ? ', for ' + c.pair.join(' and ') : '') + '.'));
   } else if (c.matches) {
     const cand = c.matches.find(x => x.id === c.target);
-    const said = cand ? c.body : c.text;
+    const said = cand || starts(c) ? c.body : c.text;
     if (said) wrap.append(h('p', { class: 'bulk-text', dir: 'auto' }, said));
-    wrap.append(shidduchPick(c, draw));
+    if (!starts(c)) wrap.append(shidduchPick(c, draw));
     if (cand && c.type === 'update') wrap.append(...answerPick(c, cand, draw));
     if (cand && c.type === 'date') wrap.append(...datePick(c, cand));
-    wrap.append(h('p', { class: 'note' }, cand ? 'Added to this shidduch’s History.'
+    if (!cand && starts(c)) wrap.append(...(c.type === 'date' ? datePick(c, c.start.cand) : answerPick(c, c.start.cand, draw)));
+    wrap.append(h('p', { class: 'note' }, !cand && starts(c) ? `Goes to Shidduchim: a new shidduch with ${c.start.name}.` : cand ? 'Added to this shidduch’s History.'
       : 'Saved as a note' + (c.pair.length ? ', linked to ' + c.pair.join(' and ') : '') + '.'));
   } else {
     wrap.append(h('p', { class: 'bulk-text', dir: 'auto' }, c.text || '(empty)'),
@@ -552,8 +588,8 @@ function datePick(c, cand) {
       field('Time', c, 'time', 'bulk.date-time', null, { type: 'time', dir: 'ltr', class: 'input bulk-time' })),
     field('Where', c, 'where', 'bulk.date-where')];
   if (c.whenWords) out.push(h('p', { class: 'note', dir: 'auto' }, `You wrote: “${c.whenWords}”`));
-  if (c.whenRaw) out.push(h('p', { class: 'note bulk-need', dir: 'auto' }, `Claude wrote “${c.whenRaw}”. Choose the date and time.`));
-  out.push(h('p', { class: 'note' }, 'Saved as a new date: Arranged, or Happened if the time has passed.' + (cand.marksYes ? ' This marks both sides Yes.' : '')));
+  if (c.whenRaw) out.push(h('p', { class: 'note bulk-need', dir: 'auto' }, `Claude wrote “${c.whenRaw}”. Choose the date and time${whenOk(c) ? ', or leave them empty' : ''}.`));
+  out.push(h('p', { class: 'note' }, c.status === 'Happened' ? 'Saved as a date that happened.' : 'Saved as a new date: Arranged, or Happened if the time has passed.' + (cand.marksYes ? ' This marks both sides Yes.' : '')));
   return out;
 }
 
@@ -613,7 +649,7 @@ async function saveAll(m, text) {
   for (const c of m.cards) if (c.raw) c.raw = noPlus(c.raw);
   const contactFor = (name) => (name ? byName.get(norm(name)) || m.contacts.find(x => (x.roles || []).includes('shadchan') && norm(store.displayName(x)) === norm(name)) || null : null);
   // 2. singles, each with its own block kept as an original
-  const personByName = new Map();
+  const personByName = new Map(), personByCard = new Map();
   for (const c of m.cards.filter(c => c.type === 'single' && take(c))) {
     const sh = contactFor(c.shadchan);
     const cards = [];
@@ -632,7 +668,7 @@ async function saveAll(m, text) {
       saved = await store.people.save({ ...rec, importBatch: batch });
       made.people.push(saved.id);
     }
-    personByName.set(norm(c.name), saved);
+    personByName.set(norm(c.name), saved); personByCard.set(c, saved);
     if (c.raw) {
       const src = await store.sources.save({ personId: saved.id, text: c.raw, sender: rec.sender, senderContactId: rec.senderContactId, receivedAt: t, kind: saved.kind, importBatch: batch });
       made.sources.push(src.id);
@@ -665,22 +701,46 @@ async function saveAll(m, text) {
   const shUndo = [], snapped = new Set();
   const D = isShadchan ? sd : sh;
   const loadSh = async (id) => (isShadchan ? sd.loadOne(id) : (await sh.loadOne(id)).m);
-  for (const c of m.cards.filter(c => c.matches && c.target && take(c))) {
+  // Dates with someone new: start the shidduch now (you met, so both sides said Yes), then the same steps as below fill it.
+  for (const c of m.cards.filter(c => take(c) && !c.target && starts(c))) {
+    const personId = c.start.card ? personByCard.get(c.start.card)?.id : c.start.personId;
+    const person = personId && await store.people.get(personId);
+    if (!person) continue;
+    let o = (await store.offers.byIndex('personId', personId))[0];
+    if (!o) {
+      if (!m.cards.some(x => x.type === 'date' && x.start?.key === c.start.key && take(x))) continue; // its dates were switched off
+      o = await sh.startOffer({ personId, contactId: person.senderContactId || null, myAnswer: 'Yes', theirAnswer: 'Yes' });
+      snapped.add(o.id);
+      shUndo.push(() => dropOffer(o.id));
+    }
+    c.target = o.id; c.matches = [{ ...c.start.cand, id: o.id, personIds: [personId] }];
+  }
+  // A No ends the shidduch, so it is saved after the dates.
+  const isNo = (c) => (c.type === 'update' && c.answer === 'no' ? 1 : 0);
+  for (const c of m.cards.filter(c => c.matches && c.target && take(c)).sort((a, b) => isNo(a) - isNo(b))) {
     const cand = c.matches.find(x => x.id === c.target);
     let mm = await loadSh(c.target);
     if (!mm) { c.target = ''; continue; } // gone meanwhile: becomes a note below
     if (!snapped.has(c.target)) { snapped.add(c.target); shUndo.push(await D.snapshot(mm)); }
     cand.personIds.forEach(id => allP.add(id));
-    if (c.body) { await D.addNote(mm, 'From Claude: ' + noPlus(c.body)); mm = await loadSh(c.target); }
+    // A meeting without the exact time keeps your words with the date itself.
+    const loose = c.type === 'date' && !(goodDay(c) && c.time) && whenOk(c);
+    // Single Mode: the words of a No are the reason it ended (shown on the card), also when it ended before without one.
+    const why = !isShadchan && isNo(c) ? noPlus(c.body) : '';
+    const late = why && fillsReason(c, mm);
+    if (late) await sh.addEndReason(mm, why);
+    const asReason = late || (why && c.side && mm.cur.t.phase !== 'ended');
+    if (c.body && !asReason && !loose && !(c.start && c.type === 'date')) { await D.addNote(mm, 'From Claude: ' + noPlus(c.body)); mm = await loadSh(c.target); }
     const open = isShadchan ? sd.isOpen(mm.cur.t) : mm.cur.t.phase !== 'ended';
     if (c.type === 'update' && open && c.answer && c.side) {
-      if (c.answer === 'no') await D.endTry(mm, { endedBy: c.side, saidNo: true });
+      if (c.answer === 'no') await D.endTry(mm, { endedBy: c.side, saidNo: true, ...(why ? { reason: why } : {}) });
       else await D.setAnswer(mm, c.side, isShadchan ? c.answer : c.answer[0].toUpperCase() + c.answer.slice(1));
     }
-    if (c.type === 'date' && open && c.due && c.time) {
-      const when = `${c.due}T${c.time}`;
-      const status = new Date(when).getTime() <= Date.now() ? 'Happened' : 'Arranged';
-      await D.saveDate(mm, null, { when, where: (c.where || '').trim(), status, feedback: '' });
+    if (c.type === 'date' && open && whenOk(c)) {
+      const when = goodDay(c) ? c.due + (c.time ? 'T' + c.time : '') : '';
+      const status = c.status === 'Happened' || new Date(when).getTime() <= Date.now() ? 'Happened' : 'Arranged';
+      const words = goodDay(c) ? '' : c.whenWords || c.whenRaw;
+      await D.saveDate(mm, null, { when, where: (c.where || '').trim(), status, feedback: loose || c.start ? noPlus([words ? 'When: ' + words : '', c.body].filter(Boolean).join('\n')) : '' });
     }
   }
   // 3c. Update / Date with no shidduch, and anything else: notes linked to the names
@@ -689,10 +749,12 @@ async function saveAll(m, text) {
     pIds.forEach(id => allP.add(id)); cIds.forEach(id => allC.add(id));
     const title = `${TYPE_LABEL[c.type]}${c.pair.length ? ': ' + c.pair.join(' and ') : ': ' + (c.text.split('\n')[0] || '').slice(0, 40)}`;
     const { note, entry } = await createNote({ title, text: c.text, contactIds: [...new Set(cIds)], personIds: [...new Set(pIds)] });
+    if (c.matches) await store.notes.save({ ...note, fromClaude: true });
     made.notes.push(note.id); made.events.push(entry.id);
   }
-  // 4. the whole paste as one note, linked to everyone in it
+  // 4. the whole paste as one note, linked to everyone in it (in History, not among the notes on Home)
   const { note, entry } = await createNote({ title: 'From Claude · ' + store.formatDate(t), text, contactIds: [...allC], personIds: [...allP] });
+  await store.notes.save({ ...note, fromClaude: true });
   made.notes.push(note.id); made.events.push(entry.id);
   for (const { c, pIds, cIds } of todos) {
     let text = c.text.trim() || 'To do';
@@ -702,6 +764,78 @@ async function saveAll(m, text) {
     made.followUps.push(fu.id);
   }
   return { batch, made, before, shUndo, count: counted(m).length };
+}
+
+// Undo of a shidduch this paste started: the offer with everything under it.
+async function dropOffer(offerId) {
+  const mine = async (col) => (await col.list()).filter(x => x.offerId === offerId).map(x => x.id);
+  for (const col of [store.dateEvents, store.stageEvents, store.tries]) await store.discard(col, await mine(col));
+  await store.discard(store.offers, [offerId]);
+}
+
+// ---------- adding by itself (owner request, Dec 2026: after a Sync, no taps) ----------
+// Same model and same saving as the preview; only the taps are skipped. An update with anything uncertain is left
+// for the owner whole, with the reason on Home. Each waiting file is one update with its own Undo.
+export async function autoAdd(IB) {
+  if (auto) return;
+  auto = true;
+  try {
+    for (const it of IB.pending()) {
+      if (it.started) { IB.mark(it.id, { why: 'Adding it stopped halfway. Check what is already there.' }); continue; }
+      if (document.querySelector('dialog[data-id="bulk"]')) return; // the owner is looking at a preview now
+      const parsed = parseBlock(it.text);
+      if (parsed && !parsed.items.length) { IB.finish([it.id]); continue; }
+      const m = parsed && await buildModel(parsed);
+      const why = m ? await unsure(m) : 'It is not in the ZugDesk form.';
+      if (why) { if (it.why !== why) IB.mark(it.id, { why }); continue; }
+      // Words the app could not turn into a date stay with the to do.
+      for (const c of m.cards) if (c.type === 'todo' && c.whenRaw) c.text = [c.text, 'When: ' + c.whenRaw].filter(Boolean).join('\n');
+      IB.mark(it.id, { started: true }); // closed in the middle → never added twice by itself
+      const result = await saveAll(m, it.text);
+      IB.finish([it.id]);
+      const names = [...new Set(m.cards.filter(c => c.type === 'single' || c.start).map(c => c.name || c.start?.name).filter(Boolean))];
+      toast(`Claude’s update was added${names.length ? ': ' + names.join(', ') : ''}.`, 8000, { label: 'Undo', run: async () => { await undo(result); toast('Undone. Nothing from that update is kept.'); } });
+    }
+  } finally { auto = false; }
+}
+let auto = false;
+export const autoBusy = () => auto;
+
+// Why an update must wait for the owner, or '' when everything in it is certain.
+async function unsure(m) {
+  if (m.version > FORMAT_VERSION) return 'It needs a newer ZugDesk: close and reopen the app.';
+  const digits = (x) => store.phoneDigits(x || '').replace(/^(00)?972|^0/, '');
+  const clash = (a, b) => !!digits(a) && !!digits(b) && digits(a) !== digits(b);
+  const dates = isShadchan ? [] : (await sh.loadAll()).list;
+  for (const c of m.cards) {
+    if (c.type === 'single') {
+      if (!c.name) return 'A single has no name.';
+      if (!c.kind || c.kindNote) return `Guy or girl is not clear for ${c.name}.`;
+      if (m.people.filter(p => norm(p.name) === norm(c.name)).length > 1) return `There is more than one ${c.name}.`;
+      if (c.dup) {
+        const nums = (c.dup.contactCards || []).filter(k => k.role === 'person' && k.number).map(k => k.number);
+        if (c.phone && nums.length && nums.every(n => clash(n, c.phone))) return `Another ${c.name} with a different phone is already here.`;
+        if (c.dup.kind && c.dup.kind !== c.kind) return `Another ${c.name} is already here.`;
+      }
+    } else if (c.type === 'shadchan') {
+      if (!c.name) return 'A shadchan has no name.';
+      if (c.dup && !c.fromSingle && (norm(store.displayName(c.dup)) !== norm(c.name) || clash(c.dup.phone, c.phone))) return `${c.name} may already be here under another name or phone.`;
+    } else if (c.matches) {
+      const cand = c.target ? c.matches.find(x => x.id === c.target) : c.start?.cand;
+      const who = c.pair.filter(n => !isMe(n)).join(' and ') || 'this update';
+      if (!cand) return `It is not clear which shidduch ${who} is.`;
+      const mm = c.target && dates.find(x => x.o.id === c.target);
+      if (mm && fillsReason(c, mm)) continue;
+      if (!cand.open && (c.type === 'date' || c.answerRaw)) return `The shidduch with ${who} has already ended.`;
+      if (c.type === 'update' && c.answerRaw && (!c.answer || !c.side)) return `The answer about ${who} is not clear.`;
+      if (c.type === 'date') {
+        if (!whenOk(c)) return `The time of a date with ${who} is missing.`;
+        const have = c.target ? dates.find(x => x.o.id === c.target)?.cur.dates || [] : [];
+        if (have.some(d => !goodDay(c) || !d.when || d.when.slice(0, 10) === c.due)) return `A date with ${who} may already be written down.`;
+      }
+    }
+  }
+  return '';
 }
 
 export async function undo({ made, before, shUndo = [] }) {
